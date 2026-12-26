@@ -2,13 +2,7 @@
   "name": "reddit-ads-mcp-server",
   "version": "0.2.1",
   "description": "MCP server for the Reddit Ads API v3: performance reports, plus opt-in campaign, ad group and budget management",
-  "keywords": [
-    "reddit",
-    "reddit-ads",
-    "mcp",
-    "model-context-protocol",
-    "ai"
-  ],
+  "keywords": ["reddit", "reddit-ads", "mcp", "model-context-protocol", "ai"],
   "license": "MIT",
   "author": "Renat Zubayrov",
   "type": "module",
@@ -21,10 +15,7 @@
   "engines": {
     "node": ">=22.12"
   },
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "files": ["dist", "README.md"],
   "scripts": {
     "build": "tsc && chmod +x dist/index.js",
     "dev": "tsc --watch",
