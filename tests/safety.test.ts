@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError, resolveConfig } from '../src/config.js';
 import {
+  assertWithinBudget,
   BudgetLimitError,
   DEFAULT_MAX_DAILY_BUDGET,
   DEFAULT_MAX_LIFETIME_BUDGET,
   ENV_ENABLE_WRITES,
   ENV_MAX_DAILY_BUDGET,
   ENV_MAX_LIFETIME_BUDGET,
-  READ_SCOPES,
-  WRITE_SCOPES,
-  assertWithinBudget,
   isWritesEnabled,
   parseBudgetCap,
+  READ_SCOPES,
+  WRITE_SCOPES,
 } from '../src/safety.js';
 
 const caps = { maxDailyBudget: 100, maxLifetimeBudget: 2000 };

@@ -6,10 +6,10 @@ import {
   ENV_ENABLE_WRITES,
   ENV_MAX_DAILY_BUDGET,
   ENV_MAX_LIFETIME_BUDGET,
-  READ_SCOPES,
-  WRITE_SCOPES,
   isWritesEnabled,
   parseBudgetCap,
+  READ_SCOPES,
+  WRITE_SCOPES,
 } from './safety.js';
 import { VERSION } from './version.js';
 

@@ -12,7 +12,7 @@ import {
   OPTIMIZATION_GOALS,
   RedditAdsWriteApi,
 } from '../reddit/write.js';
-import { AccountId, IsoTime, Limit, TargetingSchema, accountResolver, safe } from './shared.js';
+import { AccountId, accountResolver, IsoTime, Limit, safe, TargetingSchema } from './shared.js';
 import { registerWriteTools } from './write.js';
 
 export const BREAKDOWNS = [

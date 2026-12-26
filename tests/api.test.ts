@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { TokenManager } from '../src/auth/tokens.js';
 import {
-  RedditAdsApi,
   buildBidSuggestionBody,
   dayToTimestamp,
   isoTime,
   normalizeMoney,
+  RedditAdsApi,
 } from '../src/reddit/api.js';
 import { RedditApiError, RedditHttpClient, retryDelayMs } from '../src/reddit/http.js';
-import { TOKEN_OK, fakeFetch, testConfig } from './helpers.js';
+import { fakeFetch, TOKEN_OK, testConfig } from './helpers.js';
 
 const isToken = (url: string) => url.includes('/api/v1/access_token');
 

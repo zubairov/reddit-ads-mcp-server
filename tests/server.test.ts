@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildAuthorizeUrl } from '../src/auth/login.js';
 import { TokenManager } from '../src/auth/tokens.js';
 import { DEFAULT_USER_AGENT } from '../src/config.js';
-import { VERSION, buildServer } from '../src/server.js';
-import { TOKEN_OK, fakeFetch, testConfig } from './helpers.js';
+import { buildServer, VERSION } from '../src/server.js';
+import { fakeFetch, TOKEN_OK, testConfig } from './helpers.js';
 
 async function connect(cfg = testConfig()) {
   const server = buildServer(cfg, new TokenManager(cfg));

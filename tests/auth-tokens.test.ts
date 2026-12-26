@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthError, NotLoggedInError } from '../src/auth/errors.js';
 import { loadCredentials, saveCredentials } from '../src/auth/storage.js';
-import { TokenManager, basicAuthHeader, requestToken } from '../src/auth/tokens.js';
+import { basicAuthHeader, requestToken, TokenManager } from '../src/auth/tokens.js';
 import { ConfigError } from '../src/config.js';
 import { coreConfig, isWindows, stubFetch, tempDir, tokenReply } from './fixtures-core.js';
 
