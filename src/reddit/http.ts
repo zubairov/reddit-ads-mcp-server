@@ -140,24 +140,13 @@ export class RedditHttpClient {
   }
 
   /**
-   * Fetches a `next_url`. Reddit says to follow it "directly"; for the POST-based
-   * report endpoint that means a GET, with a re-POST of the original body as the
-   * fallback if the GET is rejected.
+   * Fetches a `next_url` with the method of the first request. For the POST-based
+   * report endpoint the original body is sent again: Reddit answers a GET there
+   * with 405 (verified on a live account, 2026-12-26).
    */
-  private async follow(
-    method: 'GET' | 'POST',
-    nextUrl: string,
-    body: unknown,
-  ): Promise<Page<unknown>> {
+  private follow(method: 'GET' | 'POST', nextUrl: string, body: unknown): Promise<Page<unknown>> {
     if (method === 'GET') return this.request<unknown>('GET', nextUrl);
-    try {
-      return await this.request<unknown>('GET', nextUrl);
-    } catch (err) {
-      if (err instanceof RedditApiError && [400, 404, 405].includes(err.status)) {
-        return this.request<unknown>('POST', nextUrl, { body });
-      }
-      throw err;
-    }
+    return this.request<unknown>('POST', nextUrl, { body });
   }
 
   /** Follows `pagination.next_url` until `limit` items are collected or pages run out. */

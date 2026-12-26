@@ -505,54 +505,28 @@ describe('RedditHttpClient.list for the POST report endpoint', () => {
       pick,
     });
 
-  it('follows next_url with a body-less GET', async () => {
+  it('follows next_url by posting the original body again', async () => {
     const h = harness((c) => (c.url === next ? rows([3]) : rows([1, 2], next)));
-    expect((await list(h)).items).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    expect(await list(h)).toEqual({ items: [{ id: 1 }, { id: 2 }, { id: 3 }], truncated: false });
     expect(h.api.map((c) => [c.method, c.url, c.body])).toEqual([
       ['POST', first, JSON.stringify(body)],
-      ['GET', next, undefined],
+      ['POST', next, JSON.stringify(body)],
     ]);
   });
 
-  it.each([400, 404, 405])(
-    're-posts the original body to next_url when the GET answers %i',
-    async (status) => {
-      const h = harness((c) => {
-        if (c.url !== next) return rows([1, 2], next);
-        return c.method === 'GET' ? { status, text: 'use POST' } : rows([3]);
-      });
-      const r = await list(h);
-      expect(r).toEqual({ items: [{ id: 1 }, { id: 2 }, { id: 3 }], truncated: false });
-      expect(h.api.map((c) => [c.method, c.url, c.body])).toEqual([
-        ['POST', first, JSON.stringify(body)],
-        ['GET', next, undefined],
-        ['POST', next, JSON.stringify(body)],
-      ]);
-    },
-  );
-
-  it.each([401, 403])('does not fall back to POST when the GET answers %i', async (status) => {
+  it.each([400, 403, 405])('surfaces a %i from a later page without retrying', async (status) => {
     const h = harness((c) => (c.url === next ? { status, text: 'denied' } : rows([1, 2], next)));
-    await expect(list(h)).rejects.toMatchObject({ status });
-    expect(h.api.filter((c) => c.url === next).every((c) => c.method === 'GET')).toBe(true);
+    await expect(list(h)).rejects.toMatchObject({ status, method: 'POST', body: 'denied' });
+    expect(h.api.map((c) => c.method)).toEqual(['POST', 'POST']);
   });
 
-  it('does not fall back to POST after the GET exhausted its 5xx retries', async () => {
+  it('retries a 5xx on a later page with POST only', async () => {
     quiet();
     const h = harness((c) =>
       c.url === next ? { status: 500, headers: { 'retry-after': '0' } } : rows([1, 2], next),
     );
     await expect(list(h)).rejects.toMatchObject({ status: 500 });
-    expect(h.api.map((c) => c.method)).toEqual(['POST', 'GET', 'GET', 'GET', 'GET']);
-  });
-
-  it('surfaces the error of the POST fallback itself', async () => {
-    const h = harness((c) => {
-      if (c.url !== next) return rows([1, 2], next);
-      return c.method === 'GET' ? { status: 405 } : { status: 400, text: 'bad page token' };
-    });
-    const err = await list(h).catch((e) => e);
-    expect(err).toMatchObject({ status: 400, method: 'POST', body: 'bad page token' });
+    expect(h.api.every((c) => c.method === 'POST')).toBe(true);
   });
 });
 
