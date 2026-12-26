@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-26
+
+### Added
+
+- README section "Briefing an agent session": a ready-to-paste briefing that tells an agent how
+  to read reports and how to use the write tools safely.
+- GitHub Actions for CI, CodeQL and releases, and Dependabot configuration.
+
+### Changed
+
+- The `spend_cap` descriptions of `reddit_ads_create_campaign` and `reddit_ads_update_campaign`
+  note that Reddit enforces its own minimum (100 on a EUR account), found in the first live run
+  of the write tools.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
