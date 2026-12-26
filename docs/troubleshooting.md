@@ -9,8 +9,8 @@ REDDIT_ADS_DEBUG=1 npx -y reddit-ads-mcp-server # debug logs on stderr
 
 `doctor` prints which `.env` file was loaded and which of its settings were ignored, whether the
 client id, secret and refresh token are set, the token file with its granted scopes, the redirect
-URI, the requested scopes, whether writes are enabled, the budget caps, the default account, the
-user agent, and the API, token and authorize URLs.
+URI, the requested scopes, whether writes are enabled, the budget and bid caps, the default
+account, the user agent, and the API, token and authorize URLs.
 
 The server logs JSON lines to stderr. stdout carries only MCP messages.
 
@@ -201,8 +201,8 @@ of `KEYWORD`, `COMMUNITY`, `INTEREST`, `LANGUAGE` together.
 ### Writes stay disabled, or a cap keeps its default, although `.env` sets it
 
 `doctor` shows `env_file_ignored=REDDIT_ADS_ENABLE_WRITES,...` and the server logs `ignored
-safety settings in the working directory .env`. `REDDIT_ADS_ENABLE_WRITES`, the two budget caps
-and the three URL overrides are not read from a `.env` file that was only found in the working
+safety settings in the working directory .env`. `REDDIT_ADS_ENABLE_WRITES`, the budget and bid
+caps and the three URL overrides are not read from a `.env` file that was only found in the working
 directory. Set them in the server's environment (the `env` block of the MCP client
 configuration, or `-e` with `claude mcp add`), or point `REDDIT_ADS_ENV_FILE` at the file. See
 [SECURITY.md](../SECURITY.md#the-env-file-in-the-working-directory).
@@ -236,11 +236,19 @@ The amount is above `REDDIT_ADS_MAX_DAILY_BUDGET` or `REDDIT_ADS_MAX_LIFETIME_BU
 was sent. Lower the amount, or raise the cap in the server's environment and restart it. Check
 first that the amount is in whole currency units and not microcurrency.
 
+### `Refused: bid of ... exceeds the bid cap`
+
+The bid is above `REDDIT_ADS_MAX_BID` (default 50). Nothing was sent. Check first that the bid
+is in whole currency units (`0.5` for half a unit, not `500000` and not `50`). If the bid is
+meant, for example a `TARGET_CPX` target cost per conversion above 50, raise the cap in the
+server's environment and restart it. See [write-safety.md](write-safety.md#bid-cap).
+
 ### The server does not start after setting a cap
 
 A cap that is not a non-negative number (for example `1,000` or `100 EUR`) stops the server with
-`REDDIT_ADS_MAX_DAILY_BUDGET must be a non-negative number of currency units`. The message is in
-the server's stderr log.
+`REDDIT_ADS_MAX_DAILY_BUDGET must be a non-negative number of currency units`. The same holds
+for `REDDIT_ADS_MAX_LIFETIME_BUDGET` and `REDDIT_ADS_MAX_BID`. The message is in the server's
+stderr log.
 
 ### `must have at most 2 decimal places`
 

@@ -12,7 +12,7 @@ import {
 import { apiCalls, bodyOf, fakeFetch, isTokenCall, TOKEN_WRITE, testConfig } from './helpers.js';
 
 const BASE = 'https://ads-api.reddit.com/api/v3';
-const caps = { maxDailyBudget: 1000, maxLifetimeBudget: 20000 };
+const caps = { maxDailyBudget: 1000, maxLifetimeBudget: 20000, maxBid: 50 };
 
 function client(route: Parameters<typeof fakeFetch>[0]) {
   const cfg = testConfig({ writesEnabled: true, scopes: ['adsread', 'adsedit'] });

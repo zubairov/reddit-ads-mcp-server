@@ -83,12 +83,14 @@ There is no tool that creates ads, posts or creatives. Create those in Reddit Ad
 - Every budget and spend cap is checked against `REDDIT_ADS_MAX_DAILY_BUDGET` (default 1000) or
   `REDDIT_ADS_MAX_LIFETIME_BUDGET` (default 20000) before any request is sent. A lifetime budget
   must also average at most the daily cap per day of its flight.
+- A bid above `REDDIT_ADS_MAX_BID` (default 50) is refused the same way, which stops a bid
+  typed as 500 instead of 0.50.
 - Campaigns and ad groups are created `PAUSED` unless the call passes `status: "ACTIVE"`.
 - Every write tool accepts `dry_run: true`, which returns the exact HTTP request without sending it.
 - Money arguments are whole currency units with at most 2 decimals, never raw microcurrency.
 - Write tools reject unknown arguments, so a misspelled `dryRun` or `spendCap` is an error and
   not a silently dropped setting.
-- The write switch, the budget caps and the URL overrides are never taken from a `.env` file
+- The write switch, the budget and bid caps and the URL overrides are never taken from a `.env` file
   that just happens to be in the working directory.
 
 Details, the limits of these checks and a recommended workflow are in
@@ -120,6 +122,7 @@ lists what it skipped as `env_file_ignored=`.
 | `REDDIT_ADS_ENABLE_WRITES` | off | `1` or `true` registers the write tools. Not from `./.env` |
 | `REDDIT_ADS_MAX_DAILY_BUDGET` | `1000` | Largest daily ad group budget a call may set, in account currency units. Not from `./.env` |
 | `REDDIT_ADS_MAX_LIFETIME_BUDGET` | `20000` | Largest lifetime budget or campaign spend cap a call may set, in account currency units. Not from `./.env` |
+| `REDDIT_ADS_MAX_BID` | `50` | Largest bid a call may set on an ad group, in account currency units. Not from `./.env` |
 | `REDDIT_ADS_DEBUG` | off | `1` or `true` writes debug logs to stderr |
 | `REDDIT_ADS_API_BASE_URL` | `https://ads-api.reddit.com/api/v3` | API endpoint override, for testing against a stub. Not from `./.env` |
 | `REDDIT_ADS_AUTHORIZE_URL` | `https://www.reddit.com/api/v1/authorize` | OAuth authorize endpoint override. Not from `./.env` |

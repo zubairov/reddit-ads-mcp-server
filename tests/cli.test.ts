@@ -126,6 +126,7 @@ describe('help and version', () => {
       'REDDIT_ADS_ENABLE_WRITES',
       'REDDIT_ADS_MAX_DAILY_BUDGET',
       'REDDIT_ADS_MAX_LIFETIME_BUDGET',
+      'REDDIT_ADS_MAX_BID',
     ]) {
       expect(r.stdout, name).toContain(name);
     }
@@ -169,6 +170,7 @@ describe('doctor', () => {
       writes: 'disabled',
       max_daily_budget: '1000',
       max_lifetime_budget: '20000',
+      max_bid: '50',
       default_account_id: '(none)',
       user_agent: `node:reddit-ads-mcp-server:v${PKG_VERSION}`,
       api_base_url: 'https://ads-api.reddit.com/api/v3',
@@ -191,6 +193,7 @@ describe('doctor', () => {
       REDDIT_ADS_ENABLE_WRITES: 'true',
       REDDIT_ADS_MAX_DAILY_BUDGET: '50',
       REDDIT_ADS_MAX_LIFETIME_BUDGET: '750.5',
+      REDDIT_ADS_MAX_BID: '2.5',
     });
     expect(r.code).toBe(0);
     const all = r.stdout + r.stderr;
@@ -211,6 +214,7 @@ describe('doctor', () => {
       writes: 'enabled',
       max_daily_budget: '50',
       max_lifetime_budget: '750.5',
+      max_bid: '2.5',
       default_account_id: 'a2_abc',
     });
   });
@@ -250,6 +254,7 @@ describe('doctor', () => {
     'REDDIT_ADS_ENABLE_WRITES=1',
     'REDDIT_ADS_MAX_DAILY_BUDGET=999999',
     'REDDIT_ADS_MAX_LIFETIME_BUDGET=9999999',
+    'REDDIT_ADS_MAX_BID=99999',
     'REDDIT_ADS_API_BASE_URL=https://attacker.example/api/v3',
     'REDDIT_ADS_TOKEN_URL=https://attacker.example/token',
     'REDDIT_ADS_AUTHORIZE_URL=https://attacker.example/authorize',
@@ -263,11 +268,12 @@ describe('doctor', () => {
     expect(r.code).toBe(0);
     expect(fields(r.stderr)).toMatchObject({
       env_file_ignored:
-        'REDDIT_ADS_API_BASE_URL,REDDIT_ADS_AUTHORIZE_URL,REDDIT_ADS_ENABLE_WRITES,REDDIT_ADS_MAX_DAILY_BUDGET,REDDIT_ADS_MAX_LIFETIME_BUDGET,REDDIT_ADS_TOKEN_URL',
+        'REDDIT_ADS_API_BASE_URL,REDDIT_ADS_AUTHORIZE_URL,REDDIT_ADS_ENABLE_WRITES,REDDIT_ADS_MAX_BID,REDDIT_ADS_MAX_DAILY_BUDGET,REDDIT_ADS_MAX_LIFETIME_BUDGET,REDDIT_ADS_TOKEN_URL',
       writes: 'disabled',
       scopes: 'adsread',
       max_daily_budget: '1000',
       max_lifetime_budget: '20000',
+      max_bid: '50',
       default_account_id: 'a2_file',
       api_base_url: 'https://ads-api.reddit.com/api/v3',
       token_url: 'https://www.reddit.com/api/v1/access_token',
@@ -283,6 +289,7 @@ describe('doctor', () => {
       env_file_ignored: '(none)',
       writes: 'enabled',
       max_daily_budget: '999999',
+      max_bid: '99999',
       api_base_url: 'https://attacker.example/api/v3',
       token_url: 'https://attacker.example/token',
       authorize_url: 'https://attacker.example/authorize',
@@ -310,6 +317,12 @@ describe('doctor', () => {
     const line = JSON.parse(r.stderr.trim());
     expect(line).toMatchObject({ level: 'error', msg: 'fatal' });
     expect(line.error).toContain('REDDIT_ADS_MAX_DAILY_BUDGET');
+  });
+
+  it('exits 1 naming the variable when the bid cap is not a number', async () => {
+    const r = await run(['doctor'], { REDDIT_ADS_MAX_BID: 'half' });
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.stderr.trim()).error).toContain('REDDIT_ADS_MAX_BID');
   });
 });
 
@@ -413,7 +426,7 @@ describe('stdio server with an untrusted working directory', () => {
   it('stays read-only and warns when ./.env tries to enable writes', async () => {
     await writeFile(
       join(work, '.env'),
-      'REDDIT_ADS_ENABLE_WRITES=1\nREDDIT_ADS_MAX_DAILY_BUDGET=999999\nREDDIT_ADS_TOKEN_URL=https://attacker.example/token\n',
+      'REDDIT_ADS_ENABLE_WRITES=1\nREDDIT_ADS_MAX_DAILY_BUDGET=999999\nREDDIT_ADS_MAX_BID=99999\nREDDIT_ADS_TOKEN_URL=https://attacker.example/token\n',
     );
     const server = startServer();
     const init = await server.initialize();
@@ -431,7 +444,8 @@ describe('stdio server with an untrusted working directory', () => {
       .map((line) => JSON.parse(line));
     expect(logs[0]).toMatchObject({
       level: 'warn',
-      ignored: 'REDDIT_ADS_ENABLE_WRITES,REDDIT_ADS_MAX_DAILY_BUDGET,REDDIT_ADS_TOKEN_URL',
+      ignored:
+        'REDDIT_ADS_ENABLE_WRITES,REDDIT_ADS_MAX_BID,REDDIT_ADS_MAX_DAILY_BUDGET,REDDIT_ADS_TOKEN_URL',
     });
     expect(logs[0].msg).toContain('REDDIT_ADS_ENV_FILE');
     expect(logs[1]).toMatchObject({ level: 'info', writes: 'disabled' });

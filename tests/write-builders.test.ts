@@ -18,7 +18,7 @@ import {
 } from '../src/reddit/write.js';
 import { BudgetLimitError } from '../src/safety.js';
 
-const caps = { maxDailyBudget: 1000, maxLifetimeBudget: 20000 };
+const caps = { maxDailyBudget: 1000, maxLifetimeBudget: 20000, maxBid: 50 };
 
 const adGroup = (over: Partial<CreateAdGroupArgs> = {}): CreateAdGroupArgs => ({
   accountId: 'a2_acct',
@@ -329,6 +329,28 @@ describe('buildCreateAdGroupRequest', () => {
     expect(withBid.body.data.bid_value).toBe(2_000_000);
   });
 
+  it('holds the bid to the bid cap, whatever the bid strategy', () => {
+    for (const bidStrategy of ['MANUAL_BIDDING', 'TARGET_CPX', 'MAXIMIZE_VOLUME'] as const) {
+      expect(
+        buildCreateAdGroupRequest(adGroup({ bidStrategy, bid: 50 }), caps).body.data.bid_value,
+      ).toBe(50_000_000);
+      const over = () => buildCreateAdGroupRequest(adGroup({ bidStrategy, bid: 50.01 }), caps);
+      expect(over).toThrow(BudgetLimitError);
+      expect(over).toThrow(/REDDIT_ADS_MAX_BID/);
+    }
+    // The typo the cap exists for: 500 meant as 0.50.
+    expect(() =>
+      buildCreateAdGroupRequest(adGroup({ bidStrategy: 'MANUAL_BIDDING', bid: 500 }), caps),
+    ).toThrow(/bid of 500 exceeds the bid cap of 50/);
+    // The budget caps do not stand in for the bid cap.
+    expect(() =>
+      buildCreateAdGroupRequest(adGroup({ bidStrategy: 'MANUAL_BIDDING', bid: 5 }), {
+        ...caps,
+        maxBid: 4.99,
+      }),
+    ).toThrow(/REDDIT_ADS_MAX_BID/);
+  });
+
   it.each([0, -0.5, 0.123])('rejects the bid %d', (bid) => {
     expect(() =>
       buildCreateAdGroupRequest(adGroup({ bidStrategy: 'MANUAL_BIDDING', bid }), caps),
@@ -437,32 +459,36 @@ describe('buildTargeting', () => {
 
 describe('buildUpdateAdGroupRequest', () => {
   it('sends only the fields that were given', () => {
-    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', name: 'Renamed' })).toEqual({
+    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', name: 'Renamed' }, caps)).toEqual({
       method: 'PATCH',
       path: '/ad_groups/ag1',
       body: { data: { name: 'Renamed' } },
     });
-    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', status: 'ACTIVE' }).body).toEqual({
+    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', status: 'ACTIVE' }, caps).body).toEqual({
       data: { configured_status: 'ACTIVE' },
     });
-    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0.5 }).body).toEqual({
+    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0.5 }, caps).body).toEqual({
       data: { bid_value: 500_000 },
     });
     expect(
-      buildUpdateAdGroupRequest({ adGroupId: 'ag1', targeting: { geolocations: ['FR'] } }).body,
+      buildUpdateAdGroupRequest({ adGroupId: 'ag1', targeting: { geolocations: ['FR'] } }, caps)
+        .body,
     ).toEqual({ data: { targeting: { geolocations: ['FR'] } } });
   });
 
   it('never touches the budget', () => {
-    const req = buildUpdateAdGroupRequest({
-      adGroupId: 'ag1',
-      name: 'Renamed',
-      status: 'PAUSED',
-      startTime: '2027-01-15T00:00:00Z',
-      endTime: '2027-02-15T00:00:00Z',
-      bid: 1.25,
-      targeting: { communities: ['sales'] },
-    });
+    const req = buildUpdateAdGroupRequest(
+      {
+        adGroupId: 'ag1',
+        name: 'Renamed',
+        status: 'PAUSED',
+        startTime: '2027-01-15T00:00:00Z',
+        endTime: '2027-02-15T00:00:00Z',
+        bid: 1.25,
+        targeting: { communities: ['sales'] },
+      },
+      caps,
+    );
     expect(req.body).toEqual({
       data: {
         name: 'Renamed',
@@ -478,37 +504,57 @@ describe('buildUpdateAdGroupRequest', () => {
   });
 
   it('clears the end time with an explicit null', () => {
-    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', endTime: null }).body).toEqual({
+    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', endTime: null }, caps).body).toEqual({
       data: { end_time: null },
     });
   });
 
   it('refuses an update with no change', () => {
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1' })).toThrow(/Nothing to update/);
+    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1' }, caps)).toThrow(
+      /Nothing to update/,
+    );
+  });
+
+  it('holds a new bid to the bid cap', () => {
+    expect(buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 50 }, caps).body).toEqual({
+      data: { bid_value: 50_000_000 },
+    });
+    const over = () => buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 50.01 }, caps);
+    expect(over).toThrow(BudgetLimitError);
+    expect(over).toThrow(/REDDIT_ADS_MAX_BID/);
+    expect(over).toThrow(/Nothing was sent/);
+    expect(
+      buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 500 }, { ...caps, maxBid: 500 }).body,
+    ).toEqual({ data: { bid_value: 500_000_000 } });
   });
 
   it('validates timestamps, the bid and the status', () => {
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', startTime: '2027-01-15' })).toThrow(
-      /ISO 8601/,
-    );
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', endTime: '15 Feb 2027' })).toThrow(
-      /ISO 8601/,
-    );
     expect(() =>
-      buildUpdateAdGroupRequest({
-        adGroupId: 'ag1',
-        startTime: '2027-02-15T00:00:00Z',
-        endTime: '2027-01-15T00:00:00Z',
-      }),
+      buildUpdateAdGroupRequest({ adGroupId: 'ag1', startTime: '2027-01-15' }, caps),
+    ).toThrow(/ISO 8601/);
+    expect(() =>
+      buildUpdateAdGroupRequest({ adGroupId: 'ag1', endTime: '15 Feb 2027' }, caps),
+    ).toThrow(/ISO 8601/);
+    expect(() =>
+      buildUpdateAdGroupRequest(
+        {
+          adGroupId: 'ag1',
+          startTime: '2027-02-15T00:00:00Z',
+          endTime: '2027-01-15T00:00:00Z',
+        },
+        caps,
+      ),
     ).toThrow(/after start_time/);
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0 })).toThrow(/greater than 0/);
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0.999 })).toThrow(
+    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0 }, caps)).toThrow(
+      /greater than 0/,
+    );
+    expect(() => buildUpdateAdGroupRequest({ adGroupId: 'ag1', bid: 0.999 }, caps)).toThrow(
       /2 decimal places/,
     );
     expect(() =>
-      buildUpdateAdGroupRequest({ adGroupId: 'ag1', status: 'DELETED' as never }),
+      buildUpdateAdGroupRequest({ adGroupId: 'ag1', status: 'DELETED' as never }, caps),
     ).toThrow(/status must be one of/);
-    expect(() => buildUpdateAdGroupRequest({ adGroupId: '', name: 'Renamed' })).toThrow(
+    expect(() => buildUpdateAdGroupRequest({ adGroupId: '', name: 'Renamed' }, caps)).toThrow(
       /ad_group_id is required/,
     );
   });

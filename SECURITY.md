@@ -67,11 +67,11 @@ and neither reads nor writes the file.
 
 The server loads `.env` from its working directory when `REDDIT_ADS_ENV_FILE` is not set. MCP
 clients commonly start a stdio server with the project directory as working directory, so that
-file can come from a repository you cloned and do not control. For this reason six settings are
+file can come from a repository you cloned and do not control. For this reason seven settings are
 never taken from it:
 
 - `REDDIT_ADS_ENABLE_WRITES`, `REDDIT_ADS_MAX_DAILY_BUDGET`, `REDDIT_ADS_MAX_LIFETIME_BUDGET`,
-  which decide whether and how much a tool call may spend
+  `REDDIT_ADS_MAX_BID`, which decide whether and how much a tool call may spend
 - `REDDIT_ADS_API_BASE_URL`, `REDDIT_ADS_TOKEN_URL`, `REDDIT_ADS_AUTHORIZE_URL`, which decide
   where the bearer token, the client secret and the refresh token are sent
 
@@ -94,8 +94,8 @@ on writes, lift a cap or redirect credentials. Run `login` from a directory you 
   API with or without this server. Protect it accordingly.
 - Write tools reject arguments they do not know, so a misspelled `dry_run` cannot turn a preview
   into a live request.
-- The budget caps limit what a tool call through this server may set. They are not a spending
-  limit on the account. See [docs/write-safety.md](docs/write-safety.md).
+- The budget and bid caps limit what a tool call through this server may set. They are not a
+  spending limit on the account. See [docs/write-safety.md](docs/write-safety.md).
 
 ## Recommendations for operators
 

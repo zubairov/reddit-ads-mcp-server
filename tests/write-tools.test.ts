@@ -153,13 +153,14 @@ describe('write gate', () => {
     expect(off).toContain('REDDIT_ADS_ENABLE_WRITES');
     const on =
       (
-        await connect(writeConfig({ maxDailyBudget: 55, maxLifetimeBudget: 777 }))
+        await connect(writeConfig({ maxDailyBudget: 55, maxLifetimeBudget: 777, maxBid: 3.25 }))
       ).getInstructions() ?? '';
     expect(on).not.toMatch(/read-only/);
     expect(on).toMatch(/PAUSED/);
     expect(on).toMatch(/dry_run/);
     expect(on).toContain('55');
     expect(on).toContain('777');
+    expect(on).toContain('bids above 3.25');
   });
 
   it('reports writes_enabled in whoami', async () => {
@@ -644,6 +645,80 @@ describe('reddit_ads_create_ad_group', () => {
     expect(apiCalls(f.calls)).toHaveLength(0);
   });
 
+  it('accepts a bid exactly at the bid cap', async () => {
+    const f = stubFetch(() => ({ json: { data: { id: 'ag1', bid_value: 50_000_000 } } }));
+    const res = await call(await connect(), 'reddit_ads_create_ad_group', {
+      ...AD_GROUP_ARGS,
+      bid_strategy: 'MANUAL_BIDDING',
+      bid: 50,
+    });
+    expect(res.isError).toBe(false);
+    const sent = apiCalls(f.calls);
+    expect(sent).toHaveLength(1);
+    expect(bodyOf(sent[0]!)).toMatchObject({ data: { bid_value: 50_000_000 } });
+  });
+
+  it.each(['MANUAL_BIDDING', 'TARGET_CPX', 'MAXIMIZE_VOLUME'])(
+    'refuses a %s bid above the bid cap before any API call, also in a dry run',
+    async (bid_strategy) => {
+      const f = stubFetch();
+      const client = await connect();
+      for (const dry_run of [false, true]) {
+        const res = await call(client, 'reddit_ads_create_ad_group', {
+          ...AD_GROUP_ARGS,
+          bid_strategy,
+          bid: 50.01,
+          dry_run,
+        });
+        expect(res.isError).toBe(true);
+        expect(res.text).toContain(
+          'BudgetLimitError: Refused: bid of 50.01 exceeds the bid cap of 50 set by REDDIT_ADS_MAX_BID. Nothing was sent to Reddit.',
+        );
+        expect(res.text).not.toContain('BUDGET');
+      }
+      expect(f.calls).toHaveLength(0);
+    },
+  );
+
+  it('stops a bid with a slipped decimal point (500 for 0.50) under the default cap', async () => {
+    const f = stubFetch();
+    const res = await call(await connect(), 'reddit_ads_create_ad_group', {
+      ...AD_GROUP_ARGS,
+      bid_strategy: 'MANUAL_BIDDING',
+      bid: 500,
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('REDDIT_ADS_MAX_BID');
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it('applies a configured bid cap in both directions', async () => {
+    const f = stubFetch(() => ({ json: { data: { id: 'ag1' } } }));
+    const args = { ...AD_GROUP_ARGS, bid_strategy: 'MANUAL_BIDDING' };
+    const low = await connect(writeConfig({ maxBid: 1.5 }));
+    expect((await call(low, 'reddit_ads_create_ad_group', { ...args, bid: 1.51 })).isError).toBe(
+      true,
+    );
+    expect(apiCalls(f.calls)).toHaveLength(0);
+    expect((await call(low, 'reddit_ads_create_ad_group', { ...args, bid: 1.5 })).isError).toBe(
+      false,
+    );
+    const high = await connect(writeConfig({ maxBid: 500 }));
+    expect((await call(high, 'reddit_ads_create_ad_group', { ...args, bid: 500 })).isError).toBe(
+      false,
+    );
+    expect(apiCalls(f.calls)).toHaveLength(2);
+  });
+
+  it('names the bid cap and its variable in the descriptions of both bid tools', async () => {
+    const { tools } = await (await connect(writeConfig({ maxBid: 3.25 }))).listTools();
+    for (const name of ['reddit_ads_create_ad_group', 'reddit_ads_update_ad_group']) {
+      const description = tools.find((t) => t.name === name)?.description ?? '';
+      expect(description, name).toContain('3.25');
+      expect(description, name).toContain('REDDIT_ADS_MAX_BID');
+    }
+  });
+
   it('refuses a lifetime budget above the lifetime cap before any API call', async () => {
     const f = stubFetch();
     const res = await call(
@@ -776,6 +851,52 @@ describe('reddit_ads_update_ad_group', () => {
       },
     });
     expect(f.calls).toHaveLength(0);
+  });
+
+  it('accepts a new bid exactly at the bid cap', async () => {
+    const f = stubFetch(() => ({ json: { data: { id: 'ag1', bid_value: 50_000_000 } } }));
+    const res = await call(await connect(), 'reddit_ads_update_ad_group', {
+      ad_group_id: 'ag1',
+      bid: 50,
+    });
+    expect(res.isError).toBe(false);
+    const sent = apiCalls(f.calls);
+    expect(sent).toHaveLength(1);
+    expect(bodyOf(sent[0]!)).toEqual({ data: { bid_value: 50_000_000 } });
+  });
+
+  it('refuses a new bid above the bid cap before any API call, also in a dry run', async () => {
+    const f = stubFetch();
+    const client = await connect();
+    for (const dry_run of [false, true]) {
+      // With a schedule change too, the refusal still comes before the guard read.
+      for (const extra of [{}, { end_time: '2027-02-15T00:00:00Z' }]) {
+        const res = await call(client, 'reddit_ads_update_ad_group', {
+          ad_group_id: 'ag1',
+          bid: 50.01,
+          ...extra,
+          dry_run,
+        });
+        expect(res.isError).toBe(true);
+        expect(res.text).toContain(
+          'BudgetLimitError: Refused: bid of 50.01 exceeds the bid cap of 50 set by REDDIT_ADS_MAX_BID. Nothing was sent to Reddit.',
+        );
+      }
+    }
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it('applies a configured bid cap to a bid change', async () => {
+    const f = stubFetch(() => ({ json: { data: { id: 'ag1' } } }));
+    const low = await connect(writeConfig({ maxBid: 0.8 }));
+    const over = await call(low, 'reddit_ads_update_ad_group', { ad_group_id: 'ag1', bid: 0.81 });
+    expect(over.isError).toBe(true);
+    expect(over.text).toContain('bid cap of 0.8 set by REDDIT_ADS_MAX_BID');
+    expect(apiCalls(f.calls)).toHaveLength(0);
+    const high = await connect(writeConfig({ maxBid: 500 }));
+    const ok = await call(high, 'reddit_ads_update_ad_group', { ad_group_id: 'ag1', bid: 500 });
+    expect(ok.isError).toBe(false);
+    expect(apiCalls(f.calls)).toHaveLength(1);
   });
 
   it('has no way to change the budget', async () => {

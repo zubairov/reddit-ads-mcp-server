@@ -27,7 +27,7 @@ ENVIRONMENT
   REDDIT_ADS_TOKEN_FILE       Override credentials path.
   REDDIT_ADS_ENV_FILE         Path of a .env file to load (default: ./.env). The default ./.env
                               may only supply credentials and other non-safety settings:
-                              REDDIT_ADS_ENABLE_WRITES, the two budget caps and the URL
+                              REDDIT_ADS_ENABLE_WRITES, the budget and bid caps and the URL
                               overrides are ignored there (see WRITES).
   REDDIT_ADS_DEBUG=1          Enable debug logs on stderr.
 
@@ -39,7 +39,9 @@ WRITES (off by default)
                                    currency units. Default 1000.
   REDDIT_ADS_MAX_LIFETIME_BUDGET   Largest lifetime budget or campaign spend cap a tool call may
                                    set, in account currency units. Default 20000.
-  These three, and the REDDIT_ADS_API_BASE_URL / _TOKEN_URL / _AUTHORIZE_URL overrides, are read
+  REDDIT_ADS_MAX_BID               Largest bid a tool call may set on an ad group, in account
+                                   currency units. Default 50.
+  These four, and the REDDIT_ADS_API_BASE_URL / _TOKEN_URL / _AUTHORIZE_URL overrides, are read
   only from the process environment or from the file named in REDDIT_ADS_ENV_FILE, never from a
   .env file that merely happens to be in the working directory.
 `;
@@ -97,6 +99,7 @@ async function main(): Promise<void> {
         `writes=${cfg.writesEnabled ? 'enabled' : 'disabled'}`,
         `max_daily_budget=${cfg.maxDailyBudget}`,
         `max_lifetime_budget=${cfg.maxLifetimeBudget}`,
+        `max_bid=${cfg.maxBid}`,
         `default_account_id=${cfg.defaultAccountId ?? '(none)'}`,
         `user_agent=${cfg.userAgent}`,
         `api_base_url=${cfg.apiBaseUrl}`,

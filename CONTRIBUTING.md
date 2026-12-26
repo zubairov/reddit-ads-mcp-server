@@ -53,7 +53,8 @@ be merged.
 - A tool that changes the ad account is registered in `src/tools/write.ts` only, so it does not
   exist unless `REDDIT_ADS_ENABLE_WRITES` is set.
 - A write tool takes money in whole currency units and converts with `toMicro()`. It applies
-  `assertWithinBudget()` to every budget or spend cap it sets, before any request.
+  `assertWithinBudget()` to every budget or spend cap and `assertWithinBid()` to every bid it
+  sets, before any request.
 - A write tool that creates something defaults it to `PAUSED`.
 - A write tool accepts `dry_run` and then sends nothing.
 - A request that creates an entity is sent with `idempotent: false`, so it is not retried on a

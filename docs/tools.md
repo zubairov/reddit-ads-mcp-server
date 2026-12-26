@@ -463,7 +463,7 @@ unknown key fails with an input validation error that names the key, and nothing
 tools ignore unknown arguments, as in 0.1.0.
 
 Every write tool takes `dry_run` (boolean, default `false`). With `dry_run: true` the server
-validates the arguments, applies the budget caps, builds the request and returns it without
+validates the arguments, applies the budget and bid caps, builds the request and returns it without
 contacting Reddit:
 
 ```json
@@ -580,7 +580,7 @@ Request: `POST /ad_accounts/{account_id}/ad_groups`.
 | `budget` | number | yes | Whole currency units, greater than 0. Checked against the cap for its type; a lifetime budget must also average at most the daily cap per day of the flight. Sent as `goal_value` |
 | `bid_strategy` | enum | yes | `BIDLESS`, `MAXIMIZE_VOLUME`, `TARGET_CPX` or `MANUAL_BIDDING`. See below |
 | `bid_type` | enum | yes | `CPC`, `CPM`, `CPV`, `CPV6` or `CPV15`. Must fit the campaign objective |
-| `bid` | number | depends | Whole currency units, greater than 0. Sent as `bid_value`. See below |
+| `bid` | number | depends | Whole currency units, greater than 0 and at most `REDDIT_ADS_MAX_BID` (default 50). Sent as `bid_value`. See below |
 | `optimization_goal` | enum | no | See [optimization goals](#enum-values). Needed for conversion, video view, catalog sales and app install campaigns. Cannot be changed later |
 | `start_time` | string | no | ISO 8601 with seconds and time zone. Omit to start today. Required when `end_time` is set |
 | `end_time` | string | no | ISO 8601 with seconds and time zone, after `start_time`. Required for a lifetime budget |
@@ -601,7 +601,8 @@ Bid strategy and `bid`:
 | `TARGET_CPX` | `bid` is the target cost per action | Required |
 | `MANUAL_BIDDING` | `bid` is your fixed bid | Required |
 
-The server checks these rules, the budget cap and the schedule rules before sending. Whether the
+The server checks these rules, the budget cap, the
+[bid cap](write-safety.md#bid-cap) and the schedule rules before sending. Whether the
 combination of objective, bid type and optimization goal is valid is decided by Reddit.
 
 ```json
@@ -675,7 +676,7 @@ and says in `notes` that this check was not made.
 | `status` | enum | no | `ACTIVE` or `PAUSED`. To archive or delete use `reddit_ads_set_status` |
 | `start_time` | string | no | New start, ISO 8601 with seconds and time zone |
 | `end_time` | string or null | no | New end, ISO 8601 with seconds and time zone. `null` removes the end date |
-| `bid` | number | no | New bid in whole currency units, greater than 0. Not checked against a cap |
+| `bid` | number | no | New bid in whole currency units, greater than 0 and at most `REDDIT_ADS_MAX_BID` (default 50). A bid above it is refused before anything is sent, also in a dry run |
 | `targeting` | object | no | See [targeting object](#targeting-object) |
 | `dry_run` | boolean | no | Default `false` |
 
