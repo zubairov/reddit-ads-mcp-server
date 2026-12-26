@@ -164,6 +164,51 @@ Cloud sessions (claude.ai/code, scheduled tasks) only see servers declared in th
 where anyone who can use that environment can read them. The full setup is in
 [docs/cloud-sessions.md](docs/cloud-sessions.md).
 
+### Briefing an agent session
+
+A session that has the server connected still needs to know your conventions. Paste a briefing
+like this into the session, or keep it in the project's `CLAUDE.md`. Replace the account line with
+your own; `reddit_ads_list_accounts` shows the id, currency and time zone.
+
+```text
+You have a Reddit Ads MCP server (tools named reddit_ads_*). Use it for anything about
+our Reddit ad account; do not scrape or guess.
+
+Reading
+- Start with reddit_ads_whoami to confirm the connection and whether writes are enabled.
+- The ad account is <ACCOUNT_ID> (<NAME>, <CURRENCY>, time zone <ZONE>). If it is set as
+  REDDIT_ADS_ACCOUNT_ID, account_id can be omitted.
+- reddit_ads_get_performance_report: start_date and end_date are YYYY-MM-DD, both
+  inclusive, UTC days. Default metrics are impressions, clicks, spend, ctr, cpc, ecpm.
+  Add breakdowns (DATE, HOUR, CAMPAIGN_ID, AD_GROUP_ID, AD_ID, COUNTRY, COMMUNITY,
+  PLACEMENT), at most 3. ctr is a fraction (0.005 = 0.5%).
+- Reports return ids, not names. Resolve them with reddit_ads_list_campaigns,
+  reddit_ads_list_ad_groups and reddit_ads_list_ads.
+- Money in reports (spend, cpc, ecpm) is already in account currency. On campaigns and
+  ad groups, use the *_amount fields (goal_value_amount, spend_cap_amount); the raw
+  goal_value / spend_cap fields are microcurrency.
+- Today's numbers can still move for up to 6 hours. Say so when reporting on today.
+- Conversions read zero unless the campaign has a conversion pixel; do not report
+  "no conversions" as a result without checking that.
+
+Writing (only if whoami says writes_enabled: true)
+- Tools: reddit_ads_create_campaign, reddit_ads_update_campaign,
+  reddit_ads_create_ad_group, reddit_ads_update_ad_group,
+  reddit_ads_update_ad_group_budget, reddit_ads_set_status.
+- Money arguments are in account currency with at most 2 decimals (37.5 = 37.50).
+- Always call the tool with dry_run: true first, show me the request, and wait for my
+  go-ahead before the real call. Argument names are snake_case; a misspelled argument
+  is rejected.
+- Everything is created PAUSED. Never set a status to ACTIVE, raise a budget, or
+  archive/delete anything unless I asked for exactly that change.
+- Reddit rejects a campaign spend_cap below its minimum (100 on a EUR account). The
+  server refuses budgets above REDDIT_ADS_MAX_DAILY_BUDGET and
+  REDDIT_ADS_MAX_LIFETIME_BUDGET; if you hit that, tell me instead of working around it.
+- There is no tool for creating ads or creatives. Those are made in Reddit Ads Manager.
+- After any write, read the entity back with reddit_ads_get_campaign or
+  reddit_ads_get_ad_group and report what actually changed.
+```
+
 ## Things worth knowing
 
 - Report date ranges are inclusive UTC days: `start_date` and `end_date` are both part of the report.
