@@ -62,6 +62,16 @@ Full arguments, example calls and example results are in [docs/tools.md](docs/to
 | `reddit_ads_list_funding_instruments` | Payment sources of an ad account |
 | `reddit_ads_get_bid_suggestion` | Reddit's suggested bid range for a planned ad group |
 | `reddit_ads_get_performance_report` | Metrics over a date range, optionally split by breakdowns |
+| `reddit_ads_search_communities` | Targetable communities (subreddits) matching a name or topic |
+| `reddit_ads_get_communities` | Communities by exact name, with the names Reddit does not know |
+| `reddit_ads_suggest_communities` | Communities Reddit suggests for topics or a website |
+| `reddit_ads_list_interests` | Targetable interests, optionally filtered by a search text |
+| `reddit_ads_search_locations` | Targetable geolocations by country, city, postal code or text |
+| `reddit_ads_suggest_keywords` | Keyword ideas with monthly views for seed terms |
+| `reddit_ads_list_custom_audiences` | Custom audiences of an ad account |
+
+The last seven find the values an ad group's `targeting` takes: community names, interest ids,
+geolocation ids, keywords and custom audience ids.
 
 ### Write tools (only with `REDDIT_ADS_ENABLE_WRITES=1`)
 
@@ -196,6 +206,9 @@ Writing (only if whoami says writes_enabled: true)
   reddit_ads_create_ad_group, reddit_ads_update_ad_group,
   reddit_ads_update_ad_group_budget, reddit_ads_set_status.
 - Money arguments are in account currency with at most 2 decimals (37.5 = 37.50).
+- Do not guess targeting values. Look them up first: reddit_ads_search_communities
+  (use name), reddit_ads_list_interests (use id), reddit_ads_search_locations (use id),
+  reddit_ads_suggest_keywords, reddit_ads_list_custom_audiences (use id).
 - Always call the tool with dry_run: true first, show me the request, and wait for my
   go-ahead before the real call. Argument names are snake_case; a misspelled argument
   is rejected.

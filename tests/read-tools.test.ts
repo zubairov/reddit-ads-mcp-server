@@ -20,12 +20,19 @@ const READ_TOOLS = [
   'reddit_ads_get_ad_group',
   'reddit_ads_get_bid_suggestion',
   'reddit_ads_get_campaign',
+  'reddit_ads_get_communities',
   'reddit_ads_get_performance_report',
   'reddit_ads_list_accounts',
   'reddit_ads_list_ad_groups',
   'reddit_ads_list_ads',
   'reddit_ads_list_campaigns',
+  'reddit_ads_list_custom_audiences',
   'reddit_ads_list_funding_instruments',
+  'reddit_ads_list_interests',
+  'reddit_ads_search_communities',
+  'reddit_ads_search_locations',
+  'reddit_ads_suggest_communities',
+  'reddit_ads_suggest_keywords',
   'reddit_ads_whoami',
 ];
 
@@ -35,6 +42,7 @@ const ACCOUNT_TOOLS: [string, Record<string, unknown>][] = [
   ['reddit_ads_list_ad_groups', {}],
   ['reddit_ads_list_ads', {}],
   ['reddit_ads_list_funding_instruments', {}],
+  ['reddit_ads_list_custom_audiences', {}],
   ['reddit_ads_get_performance_report', { start_date: '2026-12-01', end_date: '2026-12-02' }],
 ];
 
@@ -102,7 +110,7 @@ const query = (call: RecordedCall) => Object.fromEntries(new URL(call.url).searc
 const path = (call: RecordedCall) => new URL(call.url).pathname.replace('/api/v3', '');
 
 describe('tool catalogue in read-only mode', () => {
-  it('registers exactly the ten read tools, all marked read-only', async () => {
+  it('registers exactly the read tools, all marked read-only', async () => {
     const { client } = await session();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(READ_TOOLS);

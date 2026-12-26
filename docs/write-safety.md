@@ -205,7 +205,10 @@ This is the order in which an agent should create a campaign. Each step uses one
    below are in that currency.
 3. Call `reddit_ads_list_funding_instruments` and pick one with `is_servable: true`.
 4. Agree the plan with the user before writing anything: objective, daily or lifetime budget,
-   bid strategy and bid, schedule, targeting. State every amount with its currency.
+   bid strategy and bid, schedule, targeting. State every amount with its currency. Take
+   targeting values from the lookup tools instead of guessing them:
+   `reddit_ads_search_communities`, `reddit_ads_list_interests`, `reddit_ads_search_locations`,
+   `reddit_ads_suggest_keywords` and `reddit_ads_list_custom_audiences`.
 5. Optionally call `reddit_ads_get_bid_suggestion` with the planned targeting and budget, and
    compare the planned bid with the suggested range.
 6. Call `reddit_ads_create_campaign` with `dry_run: true`, check the request, then call it again

@@ -68,15 +68,21 @@ const Ids = (what: string) => z.array(z.string().min(1)).optional().describe(wha
 /** The targeting fields the tools accept. Keys are the Reddit Ads API v3 `Targeting` keys. */
 export const TargetingSchema = z
   .strictObject({
-    geolocations: Ids('Geolocation ids to target, e.g. country codes such as "US" or "DE".'),
+    geolocations: Ids(
+      'Geolocation ids to target, e.g. country codes such as "US" or "DE". Look them up with reddit_ads_search_locations.',
+    ),
     excluded_geolocations: Ids('Geolocation ids to exclude.'),
-    communities: Ids('Subreddit names to target, without the "r/" prefix.'),
+    communities: Ids(
+      'Subreddit names to target, without the "r/" prefix. Find them with reddit_ads_search_communities.',
+    ),
     excluded_communities: Ids('Subreddit names to exclude.'),
-    interests: Ids('Interest ids to target (max 200).'),
+    interests: Ids('Interest ids to target (max 200), from reddit_ads_list_interests.'),
     excluded_interests: Ids('Interest ids to exclude (max 200).'),
-    keywords: Ids('Keywords to target (max 1000).'),
+    keywords: Ids('Keywords to target (max 1000). reddit_ads_suggest_keywords gives ideas.'),
     excluded_keywords: Ids('Keywords to exclude (max 2000).'),
-    custom_audience_ids: Ids('Custom audience ids to target.'),
+    custom_audience_ids: Ids(
+      'Custom audience ids to target, from reddit_ads_list_custom_audiences.',
+    ),
     excluded_custom_audience_ids: Ids('Custom audience ids to exclude.'),
     locations: z
       .array(z.enum(PLACEMENTS))
