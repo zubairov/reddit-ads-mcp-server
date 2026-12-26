@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/zubairov/reddit-ads-mcp-server/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.
+  - name: Reddit Ads API reference
+    url: https://ads-api.reddit.com/docs/v3/
+    about: Questions about what the Reddit Ads API itself supports.

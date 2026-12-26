@@ -1,0 +1,120 @@
+name: Release
+
+# Publishes to npm when a GitHub release is published. There is no pull_request trigger,
+# and the publish job repeats that as a condition, so a PR can never reach the publish step.
+#
+# Authentication is npm trusted publishing (OIDC): no long-lived token is stored anywhere.
+# One-time setup on npmjs.com -> package reddit-ads-mcp-server -> Settings -> Trusted
+# Publisher -> GitHub Actions:
+#   organization or user: zubairov
+#   repository:           reddit-ads-mcp-server
+#   workflow filename:    release.yml
+#   environment:          npm
+# Trusted publishing needs npm >= 11.5.1, which the Node 24 from .nvmrc ships. Provenance
+# attestations are generated automatically for a public repo published this way.
+#
+# NPM_TOKEN fallback, if trusted publishing is not configured: create a granular access
+# token on npmjs.com (read and write, this package only, "bypass 2FA" enabled), save it as
+# the secret NPM_TOKEN in the "npm" environment, and add to the "Publish" step:
+#   env:
+#     NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+# Keep "id-token: write" and --provenance: the token then authenticates the publish and
+# OIDC is still used to sign the provenance attestation.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    # Start the run from a tag ("Use workflow from" -> Tags), not from a branch.
+    inputs:
+      dry_run:
+        description: Run npm publish --dry-run (publishes nothing)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify tag
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      dist_tag: ${{ steps.version.outputs.dist_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag matches package.json
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::Releases are published from a tag, but this run is on a $REF_TYPE."
+            exit 1
+          fi
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version (expected v$version)."
+            exit 1
+          fi
+          # A prerelease version (1.2.3-rc.1) must not become the "latest" dist-tag.
+          case "$version" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish to npm
+    needs: [verify, checks]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/reddit-ads-mcp-server/v/${{ needs.verify.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write # OIDC token for npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No npm cache here: a release build must not restore a cache that another run wrote.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Check this version is not on npm yet
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if npm view "reddit-ads-mcp-server@$VERSION" version >/dev/null 2>&1; then
+            echo "::error::reddit-ads-mcp-server@$VERSION is already published."
+            exit 1
+          fi
+      # prepublishOnly builds dist/ from the tagged commit.
+      - name: Publish
+        env:
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG" $DRY_RUN
