@@ -1,0 +1,63 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zubairov/reddit-ads-mcp-server",
+  "title": "Reddit Ads",
+  "description": "Reddit Ads API v3: performance reports, plus opt-in campaign and budget management.",
+  "repository": {
+    "url": "https://github.com/zubairov/reddit-ads-mcp-server",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "reddit-ads-mcp-server",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "REDDIT_ADS_CLIENT_ID",
+          "description": "Client id of the Reddit app created in Ads Manager > Business > Developer Portal.",
+          "isRequired": true
+        },
+        {
+          "name": "REDDIT_ADS_CLIENT_SECRET",
+          "description": "Client secret of the same Reddit app.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "REDDIT_ADS_REFRESH_TOKEN",
+          "description": "Refresh token to use instead of the token file written by the login command.",
+          "isSecret": true
+        },
+        {
+          "name": "REDDIT_ADS_ACCOUNT_ID",
+          "description": "Default ad account for tool calls that do not pass account_id."
+        },
+        {
+          "name": "REDDIT_ADS_USER_AGENT",
+          "description": "User-Agent sent to Reddit, in the form platform:app-id:version (by /u/username)."
+        },
+        {
+          "name": "REDDIT_ADS_ENABLE_WRITES",
+          "description": "Set to 1 or true to register the tools that create and change campaigns, ad groups, budgets and statuses. The stored login must carry the adsedit scope.",
+          "default": "0"
+        },
+        {
+          "name": "REDDIT_ADS_MAX_DAILY_BUDGET",
+          "description": "Largest daily ad group budget a tool call may set, in whole units of the account currency.",
+          "default": "1000"
+        },
+        {
+          "name": "REDDIT_ADS_MAX_LIFETIME_BUDGET",
+          "description": "Largest lifetime budget or campaign spend cap a tool call may set, in whole units of the account currency.",
+          "default": "20000"
+        }
+      ]
+    }
+  ]
+}

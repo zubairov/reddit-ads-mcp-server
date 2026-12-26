@@ -24,10 +24,62 @@ interface Envelope {
   pagination?: { next_url?: string | null };
 }
 
+export type HttpMethod = 'GET' | 'POST' | 'PATCH';
+
+export interface RequestOptions {
+  query?: Record<string, string | number | undefined>;
+  body?: unknown;
+  /**
+   * False for a request that must not be replayed once Reddit may have acted on
+   * it (a POST that creates an entity): a 5xx is then returned as an error
+   * instead of retried, so a create can never be duplicated. 429 is still
+   * retried because a rate-limited request was not processed. Default true.
+   */
+  idempotent?: boolean;
+}
+
 const MAX_RETRIES = 3;
 const MAX_RETRY_WAIT_MS = 30_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Resolves a path against the API base. Absolute URLs must stay on the API
+ * origin. Also used to show a dry run, so a preview is the URL that is sent.
+ */
+export function resolveApiUrl(
+  apiBaseUrl: string,
+  pathOrUrl: string,
+  query?: Record<string, string | number | undefined>,
+): string {
+  const base = new URL(apiBaseUrl);
+  let url: URL;
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    url = new URL(pathOrUrl);
+    // A next_url comes from a response body: never send the bearer token elsewhere.
+    if (url.origin !== base.origin) {
+      throw new Error(`Refusing to follow a URL outside ${base.origin}: ${pathOrUrl}`);
+    }
+  } else {
+    url = new URL(`${apiBaseUrl}/${pathOrUrl.replace(/^\/+/, '')}`);
+  }
+  for (const [k, v] of Object.entries(query ?? {})) {
+    if (v !== undefined) url.searchParams.set(k, String(v));
+  }
+  return url.toString();
+}
+
+/**
+ * Encodes an id for use as one URL path segment. "." and ".." survive
+ * encodeURIComponent and are then collapsed by URL normalisation, which would
+ * send the request to a different path than the one built.
+ */
+export function pathId(value: string, label: string): string {
+  const id = typeof value === 'string' ? value.trim() : '';
+  if (id === '') throw new Error(`${label} is required`);
+  if (id === '.' || id === '..') throw new Error(`${label} is not a valid id: "${id}"`);
+  return encodeURIComponent(id);
+}
 
 /** Thin authenticated JSON client for the Reddit Ads API v3. */
 export class RedditHttpClient {
@@ -38,33 +90,17 @@ export class RedditHttpClient {
     private readonly wait: (ms: number) => Promise<unknown> = sleep,
   ) {}
 
-  /** Resolves a path against the API base. Absolute URLs must stay on the API origin. */
-  private resolve(pathOrUrl: string, query?: Record<string, string | number | undefined>): string {
-    const base = new URL(this.cfg.apiBaseUrl);
-    let url: URL;
-    if (/^https?:\/\//i.test(pathOrUrl)) {
-      url = new URL(pathOrUrl);
-      // A next_url comes from a response body: never send the bearer token elsewhere.
-      if (url.origin !== base.origin) {
-        throw new Error(`Refusing to follow a URL outside ${base.origin}: ${pathOrUrl}`);
-      }
-    } else {
-      url = new URL(`${this.cfg.apiBaseUrl}/${pathOrUrl.replace(/^\/+/, '')}`);
-    }
-    for (const [k, v] of Object.entries(query ?? {})) {
-      if (v !== undefined) url.searchParams.set(k, String(v));
-    }
-    return url.toString();
-  }
-
   async request<T>(
-    method: 'GET' | 'POST',
+    method: HttpMethod,
     pathOrUrl: string,
-    opts: { query?: Record<string, string | number | undefined>; body?: unknown } = {},
+    opts: RequestOptions = {},
   ): Promise<Page<T>> {
-    const url = this.resolve(pathOrUrl, opts.query);
+    const url = resolveApiUrl(this.cfg.apiBaseUrl, pathOrUrl, opts.query);
+    const retry5xx = opts.idempotent ?? true;
     let refreshed = false;
-    for (let attempt = 0; ; attempt++) {
+    // Counts 429/5xx retries only, so a 401 token refresh does not use one up.
+    let attempt = 0;
+    for (;;) {
       const token = await this.tokens.getAccessToken();
       const res = await this.fetchImpl(url, {
         method,
@@ -82,15 +118,23 @@ export class RedditHttpClient {
         this.tokens.invalidate();
         continue;
       }
-      if ((res.status === 429 || res.status >= 500) && attempt < MAX_RETRIES) {
+      const retryable = res.status === 429 || (res.status >= 500 && retry5xx);
+      if (retryable && attempt < MAX_RETRIES) {
         const waitMs = retryDelayMs(res.headers, attempt);
         log.warn('reddit ads api retry', { status: res.status, attempt, waitMs, url });
         await this.wait(waitMs);
+        attempt++;
         continue;
       }
       const text = await res.text();
       if (!res.ok) throw new RedditApiError(res.status, method, url, text);
-      const json = (text ? JSON.parse(text) : {}) as Envelope;
+      let json: Envelope;
+      try {
+        json = (text ? JSON.parse(text) : {}) as Envelope;
+      } catch {
+        // A 2xx that is not JSON (an HTML page from a proxy) is still a failed call.
+        throw new RedditApiError(res.status, method, url, `Response is not JSON: ${text}`);
+      }
       return { data: json.data as T, nextUrl: json.pagination?.next_url ?? undefined };
     }
   }

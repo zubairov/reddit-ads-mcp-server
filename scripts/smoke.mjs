@@ -47,7 +47,7 @@ try {
   console.log(`campaigns in ${accountId}: ${campaigns.count}`);
   const names = new Map(campaigns.campaigns.map((c) => [c.id, c.name]));
 
-  const range = { account_id: accountId, start_date: day(days), end_date: day(1) };
+  const range = { account_id: accountId, start_date: day(days), end_date: day(0) };
   const total = await call('reddit_ads_get_performance_report', range);
   console.log(`\ntotal ${range.start_date}..${range.end_date}:`);
   console.table(total.rows);
