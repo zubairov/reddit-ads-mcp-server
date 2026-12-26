@@ -33,7 +33,12 @@ import {
   type WriteRequest,
   widestCapKind,
 } from '../reddit/write.js';
-import { ENV_ENABLE_WRITES, ENV_MAX_DAILY_BUDGET, ENV_MAX_LIFETIME_BUDGET } from '../safety.js';
+import {
+  ENV_ENABLE_WRITES,
+  ENV_MAX_BID,
+  ENV_MAX_DAILY_BUDGET,
+  ENV_MAX_LIFETIME_BUDGET,
+} from '../safety.js';
 import { AccountId, accountResolver, IsoTime, safe, TargetingSchema } from './shared.js';
 
 const CREATE = {
@@ -144,6 +149,7 @@ export function registerWriteTools(
   };
 
   const caps = `Budget caps: ${cfg.maxDailyBudget} per day (${ENV_MAX_DAILY_BUDGET}) and ${cfg.maxLifetimeBudget} lifetime (${ENV_MAX_LIFETIME_BUDGET}), in account currency; a call above a cap is refused before anything is sent. A lifetime budget must also average at most the daily cap per day of its flight.`;
+  const bidCap = `Bid cap: a bid above ${cfg.maxBid} (${ENV_MAX_BID}), in account currency, is refused before anything is sent.`;
   const strict = 'Unknown arguments are rejected, so a misspelled dry_run can never send.';
 
   server.registerTool(
@@ -251,6 +257,7 @@ export function registerWriteTools(
         'CATALOG_SALES campaigns need product_set_id (and view_through_conversion_type SEVEN_DAY_CLICKS_ONE_DAY_VIEW when optimizing for PURCHASE); APP_INSTALLS campaigns use app_id.',
         'Ads (creatives) cannot be created with this server; add them in Reddit Ads Manager.',
         caps,
+        bidCap,
         'Use dry_run to preview the request.',
         strict,
       ].join(' '),
@@ -371,6 +378,7 @@ export function registerWriteTools(
         'Update an ad group: name, pause/activate, schedule, bid or targeting. Only the given top-level fields change.',
         'targeting is sent as one object: give the complete targeting you want, not only the part that differs (read the current one with reddit_ads_get_ad_group).',
         'When start_time or end_time changes, the ad group is read first: a lifetime budget must still average at most the daily cap over the new flight, otherwise the call is refused.',
+        bidCap,
         'To change the budget use reddit_ads_update_ad_group_budget. Use dry_run to preview the request (a dry run reads nothing, so it cannot make that check).',
         strict,
       ].join(' '),
@@ -410,7 +418,7 @@ export function registerWriteTools(
           bid: a.bid,
           targeting: a.targeting,
         };
-        const req = buildUpdateAdGroupRequest(args);
+        const req = buildUpdateAdGroupRequest(args, cfg);
         const changesSchedule = typeof a.start_time === 'string' || typeof a.end_time === 'string';
         if (a.dry_run === true) {
           const notes = changesSchedule

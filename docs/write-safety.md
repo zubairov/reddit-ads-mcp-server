@@ -10,9 +10,10 @@ call from doing so, what it does not do, and how to work with the tools.
 | Write gate | Without `REDDIT_ADS_ENABLE_WRITES` set to `1` or `true`, no write tool is registered. An MCP client cannot see or call them |
 | OAuth scope | `login` requests `adsedit` only when writes are enabled. A token without it is rejected by Reddit on every write |
 | Budget caps | A daily budget above `REDDIT_ADS_MAX_DAILY_BUDGET`, or a lifetime budget or campaign spend cap above `REDDIT_ADS_MAX_LIFETIME_BUDGET`, is refused before any request is sent |
+| Bid cap | A `bid` above `REDDIT_ADS_MAX_BID` is refused before any request is sent, on ad group create and on bid change |
 | Lifetime pace | A lifetime budget must also average at most `REDDIT_ADS_MAX_DAILY_BUDGET` per day of its flight, on create, on budget change and when the schedule is changed |
 | Strict arguments | A write tool rejects any argument it does not know. `dryRun: true` or `spendCap: 50` is an input error, not a dropped setting |
-| Trusted settings only | The write gate, both caps and the URL overrides are ignored in a `.env` file found in the working directory |
+| Trusted settings only | The write gate, the budget and bid caps and the URL overrides are ignored in a `.env` file found in the working directory |
 | Paused by default | `reddit_ads_create_campaign` and `reddit_ads_create_ad_group` send `configured_status: PAUSED` unless the call passes `status: "ACTIVE"` |
 | Dry run | Every write tool takes `dry_run: true` and then returns the exact request instead of sending it |
 | Money units | Money arguments are whole currency units. Negative values, zero, non-numbers and more than 2 decimals are rejected |
@@ -25,7 +26,7 @@ Writes are enabled only by `REDDIT_ADS_ENABLE_WRITES=1` or `REDDIT_ADS_ENABLE_WR
 (case-insensitive) in the environment of the server process. Any other value, including `yes`
 and `on`, leaves the server read-only.
 
-The variable, like the two budget caps, has to come from the process environment (the `env`
+The variable, like the budget and bid caps, has to come from the process environment (the `env`
 block of the MCP client configuration, `-e` in `claude mcp add`, or the shell) or from a file
 named in `REDDIT_ADS_ENV_FILE`. A `.env` file that the server finds in its working directory
 cannot set it: the server may have been started inside a repository someone else wrote. In that
@@ -37,10 +38,10 @@ Enabling writes changes three things:
 - The six write tools are registered. See [tools.md](tools.md#write-tools).
 - The default OAuth scopes requested by `login` become `adsread,adsedit`.
 - The server's MCP instructions tell the client that write tools exist, how money is expressed
-  and what the budget caps are.
+  and what the budget and bid caps are.
 
 To check the state, run `reddit-ads-mcp-server doctor` (it prints `writes=enabled` or
-`writes=disabled`, `scopes=`, `max_daily_budget=` and `max_lifetime_budget=`) or call
+`writes=disabled`, `scopes=`, `max_daily_budget=`, `max_lifetime_budget=` and `max_bid=`) or call
 `reddit_ads_whoami` and read `writes_enabled`.
 
 ## Scopes and logging in again
@@ -88,6 +89,7 @@ The defaults are high. Set the caps to the largest amounts you would approve wit
 REDDIT_ADS_ENABLE_WRITES=1
 REDDIT_ADS_MAX_DAILY_BUDGET=100
 REDDIT_ADS_MAX_LIFETIME_BUDGET=2000
+REDDIT_ADS_MAX_BID=5
 ```
 
 Behaviour:
@@ -134,11 +136,38 @@ The check is skipped when the flight is not known: the stored ad group has no `s
 `reddit_ads_update_ad_group_budget` reads nothing, so it cannot make this check either, and says
 so in `notes`. It is an average: Reddit may spend a lifetime budget unevenly across the flight.
 
+## Bid cap
+
+| Variable | Default | Applies to |
+|---|---|---|
+| `REDDIT_ADS_MAX_BID` | `50` | `bid` of `reddit_ads_create_ad_group` and `reddit_ads_update_ad_group`, for every bid strategy that takes a bid |
+
+A bid is paid per event (a click, 1000 impressions, a video view), so a slipped decimal point
+costs far more than its size suggests: `500` typed for `0.50` is a thousand times the intended
+bid and still far below both budget caps. The bid cap catches that. It is in whole units of the
+account currency, like the budget caps, and follows the same rules:
+
+- The check runs while the request is built. A refused call sends nothing, and the error names
+  the variable:
+  `Refused: bid of 500 exceeds the bid cap of 50 set by REDDIT_ADS_MAX_BID.`
+- A dry run applies the same cap.
+- A bid equal to the cap is allowed.
+- A cap of `0` refuses every bid. `BIDLESS` ad groups, which take no bid, can still be created.
+- A cap that is not a non-negative number stops the server at startup with a `ConfigError`.
+- It cannot be set from a `.env` file found in the working directory.
+
+These two arguments are the only way a bid reaches Reddit through this server. One cap covers
+all bid types and strategies: it does not know that 50 is a high CPC and an ordinary target
+cost per conversion. For `TARGET_CPX` ad groups whose target cost per action is above 50, raise
+`REDDIT_ADS_MAX_BID`; for click and view bidding a much lower value is the tighter guard.
+
 ## What the caps do not cover
 
 The caps limit the amounts a single tool call may set. They are not a spending limit.
 
-- Bids are not capped. `bid` only has to be greater than 0.
+- The bid cap is one number for every bid type. It stops a slipped decimal point, not a bid
+  that is merely too high for its auction. Compare a planned bid with
+  `reddit_ads_get_bid_suggestion`.
 - The number of campaigns and ad groups is not limited. Ten ad groups at the daily cap spend ten
   times the daily cap.
 - A daily budget has no total. An ad group without `end_time` keeps spending its daily budget
@@ -205,7 +234,10 @@ This is the order in which an agent should create a campaign. Each step uses one
    below are in that currency.
 3. Call `reddit_ads_list_funding_instruments` and pick one with `is_servable: true`.
 4. Agree the plan with the user before writing anything: objective, daily or lifetime budget,
-   bid strategy and bid, schedule, targeting. State every amount with its currency.
+   bid strategy and bid, schedule, targeting. State every amount with its currency. Take
+   targeting values from the lookup tools instead of guessing them:
+   `reddit_ads_search_communities`, `reddit_ads_list_interests`, `reddit_ads_search_locations`,
+   `reddit_ads_suggest_keywords` and `reddit_ads_list_custom_audiences`.
 5. Optionally call `reddit_ads_get_bid_suggestion` with the planned targeting and budget, and
    compare the planned bid with the suggested range.
 6. Call `reddit_ads_create_campaign` with `dry_run: true`, check the request, then call it again
@@ -236,7 +268,7 @@ Rules for the agent:
 ## Recommendations for the operator
 
 - Keep writes off in any setup that only needs reporting.
-- Set both caps explicitly when you enable writes.
+- Set the budget caps and the bid cap explicitly when you enable writes.
 - Enable writes per project or per session, not in a user-wide configuration, if only some of
   your work needs them.
 - Use your MCP client's permission prompts for the write tools. The tool annotations

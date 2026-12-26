@@ -62,6 +62,16 @@ Full arguments, example calls and example results are in [docs/tools.md](docs/to
 | `reddit_ads_list_funding_instruments` | Payment sources of an ad account |
 | `reddit_ads_get_bid_suggestion` | Reddit's suggested bid range for a planned ad group |
 | `reddit_ads_get_performance_report` | Metrics over a date range, optionally split by breakdowns |
+| `reddit_ads_search_communities` | Targetable communities (subreddits) matching a name or topic |
+| `reddit_ads_get_communities` | Communities by exact name, with the names Reddit does not know |
+| `reddit_ads_suggest_communities` | Communities Reddit suggests for topics or a website |
+| `reddit_ads_list_interests` | Targetable interests, optionally filtered by a search text |
+| `reddit_ads_search_locations` | Targetable geolocations by country, city, postal code or text |
+| `reddit_ads_suggest_keywords` | Keyword ideas with monthly views for seed terms |
+| `reddit_ads_list_custom_audiences` | Custom audiences of an ad account |
+
+The last seven find the values an ad group's `targeting` takes: community names, interest ids,
+geolocation ids, keywords and custom audience ids.
 
 ### Write tools (only with `REDDIT_ADS_ENABLE_WRITES=1`)
 
@@ -83,12 +93,14 @@ There is no tool that creates ads, posts or creatives. Create those in Reddit Ad
 - Every budget and spend cap is checked against `REDDIT_ADS_MAX_DAILY_BUDGET` (default 1000) or
   `REDDIT_ADS_MAX_LIFETIME_BUDGET` (default 20000) before any request is sent. A lifetime budget
   must also average at most the daily cap per day of its flight.
+- A bid above `REDDIT_ADS_MAX_BID` (default 50) is refused the same way, which stops a bid
+  typed as 500 instead of 0.50.
 - Campaigns and ad groups are created `PAUSED` unless the call passes `status: "ACTIVE"`.
 - Every write tool accepts `dry_run: true`, which returns the exact HTTP request without sending it.
 - Money arguments are whole currency units with at most 2 decimals, never raw microcurrency.
 - Write tools reject unknown arguments, so a misspelled `dryRun` or `spendCap` is an error and
   not a silently dropped setting.
-- The write switch, the budget caps and the URL overrides are never taken from a `.env` file
+- The write switch, the budget and bid caps and the URL overrides are never taken from a `.env` file
   that just happens to be in the working directory.
 
 Details, the limits of these checks and a recommended workflow are in
@@ -120,6 +132,7 @@ lists what it skipped as `env_file_ignored=`.
 | `REDDIT_ADS_ENABLE_WRITES` | off | `1` or `true` registers the write tools. Not from `./.env` |
 | `REDDIT_ADS_MAX_DAILY_BUDGET` | `1000` | Largest daily ad group budget a call may set, in account currency units. Not from `./.env` |
 | `REDDIT_ADS_MAX_LIFETIME_BUDGET` | `20000` | Largest lifetime budget or campaign spend cap a call may set, in account currency units. Not from `./.env` |
+| `REDDIT_ADS_MAX_BID` | `50` | Largest bid a call may set on an ad group, in account currency units. Not from `./.env` |
 | `REDDIT_ADS_DEBUG` | off | `1` or `true` writes debug logs to stderr |
 | `REDDIT_ADS_API_BASE_URL` | `https://ads-api.reddit.com/api/v3` | API endpoint override, for testing against a stub. Not from `./.env` |
 | `REDDIT_ADS_AUTHORIZE_URL` | `https://www.reddit.com/api/v1/authorize` | OAuth authorize endpoint override. Not from `./.env` |
@@ -196,6 +209,9 @@ Writing (only if whoami says writes_enabled: true)
   reddit_ads_create_ad_group, reddit_ads_update_ad_group,
   reddit_ads_update_ad_group_budget, reddit_ads_set_status.
 - Money arguments are in account currency with at most 2 decimals (37.5 = 37.50).
+- Do not guess targeting values. Look them up first: reddit_ads_search_communities
+  (use name), reddit_ads_list_interests (use id), reddit_ads_search_locations (use id),
+  reddit_ads_suggest_keywords, reddit_ads_list_custom_audiences (use id).
 - Always call the tool with dry_run: true first, show me the request, and wait for my
   go-ahead before the real call. Argument names are snake_case; a misspelled argument
   is rejected.
@@ -229,9 +245,10 @@ npm run smoke:package  # packs the build, installs it into an empty project, run
 ```
 
 The tests use no network and no Reddit account. CI (`.github/workflows/ci.yml`) runs the same
-scripts on Node 22 and 24. A release is published to npm by `.github/workflows/release.yml` when
-a GitHub release tagged `v<version>` is published. Layout, conventions and the release steps are
-in [docs/development.md](docs/development.md); see also [CONTRIBUTING.md](CONTRIBUTING.md).
+scripts on Node 22 and 24. A release is published to npm and the MCP registry by
+`.github/workflows/release.yml` when a GitHub release tagged `v<version>` is published. Layout and
+conventions are in [docs/development.md](docs/development.md), the release steps in
+[docs/releasing.md](docs/releasing.md); see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 
@@ -239,7 +256,8 @@ in [docs/development.md](docs/development.md); see also [CONTRIBUTING.md](CONTRI
 - [docs/write-safety.md](docs/write-safety.md): the write gate, scopes, budget caps and dry runs
 - [docs/cloud-sessions.md](docs/cloud-sessions.md): Claude Code cloud setup
 - [docs/troubleshooting.md](docs/troubleshooting.md): login, scope, rate limit and report problems
-- [docs/development.md](docs/development.md): layout, scripts, tests and releases
+- [docs/development.md](docs/development.md): layout, scripts, tests and CI
+- [docs/releasing.md](docs/releasing.md): one-time publishing setup and the steps for each release
 - [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 
 ## License

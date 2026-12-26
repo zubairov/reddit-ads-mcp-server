@@ -14,6 +14,13 @@ Every tool this server registers, with its arguments, an example call and an exa
   - [reddit_ads_list_funding_instruments](#reddit_ads_list_funding_instruments)
   - [reddit_ads_get_bid_suggestion](#reddit_ads_get_bid_suggestion)
   - [reddit_ads_get_performance_report](#reddit_ads_get_performance_report)
+  - [reddit_ads_search_communities](#reddit_ads_search_communities)
+  - [reddit_ads_get_communities](#reddit_ads_get_communities)
+  - [reddit_ads_suggest_communities](#reddit_ads_suggest_communities)
+  - [reddit_ads_list_interests](#reddit_ads_list_interests)
+  - [reddit_ads_search_locations](#reddit_ads_search_locations)
+  - [reddit_ads_suggest_keywords](#reddit_ads_suggest_keywords)
+  - [reddit_ads_list_custom_audiences](#reddit_ads_list_custom_audiences)
 - [Write tools](#write-tools)
   - [reddit_ads_create_campaign](#reddit_ads_create_campaign)
   - [reddit_ads_update_campaign](#reddit_ads_update_campaign)
@@ -39,7 +46,9 @@ set. With neither, the call fails with `No ad account given`. `reddit_ads_get_bi
 the exception: there the account is optional altogether.
 
 **Lists.** List tools take `limit` (1 to 5000, default 500) and follow Reddit's pagination until
-the limit is reached. `truncated: true` means more rows exist than were returned.
+the limit is reached. `truncated: true` means more rows exist than were returned. The
+[targeting lookup tools](#targeting-lookups) take the same `limit` with a smaller default, stated
+per tool.
 
 **Money.**
 
@@ -452,6 +461,242 @@ OR-ed. Example: `campaign:id==1234567890`.
 `metrics_updated_at` is when Reddit last refreshed the underlying metrics, or `null` when Reddit
 did not say. Ids in the rows can be resolved to names with the list tools.
 
+### Targeting lookups
+
+The next seven tools find the values that go into the [targeting object](#targeting-object) of
+`reddit_ads_create_ad_group`, `reddit_ads_update_ad_group` and `reddit_ads_get_bid_suggestion`.
+They only read and create nothing.
+
+| Targeting key | Tool | Value to use |
+|---|---|---|
+| `communities`, `excluded_communities` | `reddit_ads_search_communities`, `reddit_ads_get_communities`, `reddit_ads_suggest_communities` | `name` |
+| `interests`, `excluded_interests` | `reddit_ads_list_interests` | `id` |
+| `geolocations`, `excluded_geolocations` | `reddit_ads_search_locations` | `id` |
+| `keywords`, `excluded_keywords` | `reddit_ads_suggest_keywords` | `keyword` |
+| `custom_audience_ids`, `excluded_custom_audience_ids` | `reddit_ads_list_custom_audiences` | `id` |
+
+Results are Reddit's objects, passed through unchanged. Reddit limits these endpoints to 100
+requests per minute; the server waits and retries on HTTP 429.
+
+### reddit_ads_search_communities
+
+Searches targetable communities (subreddits) by name or topic. The request is
+`GET /targeting/communities/search`. Use a result's `name` in `targeting.communities` or
+`targeting.excluded_communities`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `query` | string | yes | Name or topic to search for |
+| `limit` | integer | no | 1 to 5000, default 50 |
+
+```json
+{ "query": "analytics", "limit": 2 }
+```
+
+```json
+{
+  "count": 2,
+  "truncated": true,
+  "communities": [
+    {
+      "id": "t5_2qhfi",
+      "name": "analytics",
+      "categories": ["Technology"],
+      "description": "Dashboards, tracking and the people who build them.",
+      "icon_url": null,
+      "subscriber_count": 214530
+    },
+    {
+      "id": "t5_2r8ww",
+      "name": "GoogleAnalytics",
+      "categories": ["Technology"],
+      "description": "Questions and news about Google Analytics.",
+      "icon_url": null,
+      "subscriber_count": 61200
+    }
+  ]
+}
+```
+
+### reddit_ads_get_communities
+
+Looks communities up by exact name, to check that they can be targeted and to read their
+subscriber count. The request is `GET /targeting/communities?names=...`, one request for all
+names. Names Reddit does not return are listed in `not_found`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `names` | string[] | yes | 1 to 100 subreddit names. A leading `r/` or `/r/` is removed, duplicates are dropped. A name with a comma, a space or a slash is rejected with `Not a community name` |
+
+```json
+{ "names": ["analytics", "r/nosuchcommunity"] }
+```
+
+```json
+{
+  "count": 1,
+  "communities": [
+    {
+      "id": "t5_2qhfi",
+      "name": "analytics",
+      "categories": ["Technology"],
+      "description": "Dashboards, tracking and the people who build them.",
+      "icon_url": null,
+      "subscriber_count": 214530
+    }
+  ],
+  "not_found": ["nosuchcommunity"]
+}
+```
+
+`not_found` compares names case-insensitively.
+
+### reddit_ads_suggest_communities
+
+Communities Reddit suggests for a list of topics, a website or both. The request is
+`GET /targeting/communities/suggestions`. Use a result's `name` in `targeting.communities`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `keywords` | string[] | no | 1 to 100 topics. Sent comma-separated as Reddit's `names` parameter, so a keyword must not contain a comma |
+| `website_url` | string | no | A URL the suggestions should relate to |
+| `limit` | integer | no | 1 to 5000, default 50 |
+
+At least one of `keywords` and `website_url` is required; with neither the call fails with
+`Give keywords, website_url or both`.
+
+```json
+{ "keywords": ["crm", "sales automation"], "website_url": "https://example.com" }
+```
+
+The result has the shape of `reddit_ads_search_communities`: `count`, `truncated`, `communities`.
+
+### reddit_ads_list_interests
+
+Lists Reddit's targetable interests. The request is `GET /targeting/interests`, which returns the
+whole list; Reddit has no interest search, so `query` is applied by the server. Use a result's
+`id` in `targeting.interests` or `targeting.excluded_interests`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `query` | string | no | Only interests whose `id`, `name` or `category` contains this text, case-insensitive |
+| `limit` | integer | no | 1 to 5000, default 500. Applied after `query` |
+
+```json
+{ "query": "gaming" }
+```
+
+```json
+{
+  "count": 2,
+  "truncated": false,
+  "interests": [
+    { "id": "pc_games", "name": "PC Games", "category": "Gaming" },
+    { "id": "console_games", "name": "Console Games", "category": "Gaming" }
+  ]
+}
+```
+
+### reddit_ads_search_locations
+
+Finds targetable geolocations: countries, regions, metro areas (DMA), cities and postal codes.
+The request is `GET /targeting/geolocations`. Use a result's `id` in `targeting.geolocations` or
+`targeting.excluded_geolocations`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `country` | string | no | ISO 3166-1 alpha-2 code such as `DE`. Sent upper-cased as Reddit's `country` filter |
+| `city` | string | no | City name, substring match. Sent as Reddit's `cities_search` filter |
+| `postal_code` | string | no | Postal code, substring match. Sent as Reddit's `postal_code` filter |
+| `query` | string | no | Only results whose `id` or `name` contains this text, case-insensitive. Applied by the server to what Reddit returned |
+| `limit` | integer | no | 1 to 5000, default 100. Applied after `query` |
+
+Reddit does not paginate this endpoint, so the server reads the full response and then applies
+`query` and `limit`. Give at least one of Reddit's filters to keep that response small.
+
+```json
+{ "country": "CA", "city": "Toronto" }
+```
+
+```json
+{
+  "count": 1,
+  "truncated": false,
+  "geolocations": [
+    {
+      "id": "CA:6167865",
+      "name": "Toronto, Ontario, Canada",
+      "country": "CA",
+      "region": "ON",
+      "city": "Toronto"
+    }
+  ]
+}
+```
+
+Which of `country`, `region`, `dma`, `city` and `postal_code` a row has depends on its kind.
+
+### reddit_ads_suggest_keywords
+
+Keyword ideas from Reddit for a list of seed terms, each with its monthly views. The request is
+`POST /targeting/keyword_suggestions`; it creates nothing and needs only the `adsread` scope. Use
+a result's `keyword` in `targeting.keywords` or `targeting.excluded_keywords`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `seed_keywords` | string[] | yes | 1 to 1000 terms of 1 to 100 characters each |
+| `limit` | integer | no | 1 to 5000, default 100 |
+
+```json
+{ "seed_keywords": ["crm", "sales pipeline"], "limit": 2 }
+```
+
+```json
+{
+  "count": 2,
+  "truncated": true,
+  "keyword_suggestions": [
+    { "keyword": "crm software", "monthly_views": 482100 },
+    { "keyword": "salesforce", "monthly_views": 1250300 }
+  ]
+}
+```
+
+The suggestions are in Reddit's order; the server does not sort them.
+
+### reddit_ads_list_custom_audiences
+
+Custom audiences of an ad account: customer lists, website retargeting and engagement
+retargeting. The request is `GET /ad_accounts/{account_id}/custom_audiences`. Use a result's `id`
+in `targeting.custom_audience_ids` or `targeting.excluded_custom_audience_ids`.
+
+| Argument | Type | Required | Notes |
+|---|---|---|---|
+| `account_id` | string | no | Defaults to `REDDIT_ADS_ACCOUNT_ID` |
+| `name` | string | no | Sent as Reddit's `name` filter |
+| `limit` | integer | no | 1 to 5000, default 500 |
+
+```json
+{}
+```
+
+```json
+{
+  "count": 1,
+  "truncated": false,
+  "custom_audiences": [
+    {
+      "id": "ca_8842",
+      "name": "Customers 2026",
+      "type": "CUSTOMER_LIST",
+      "status": "VALID",
+      "size_range_lower": 1000,
+      "size_range_upper": 5000
+    }
+  ]
+}
+```
+
 ## Write tools
 
 Write tools are registered only when the server starts with `REDDIT_ADS_ENABLE_WRITES` set to
@@ -463,7 +708,7 @@ unknown key fails with an input validation error that names the key, and nothing
 tools ignore unknown arguments, as in 0.1.0.
 
 Every write tool takes `dry_run` (boolean, default `false`). With `dry_run: true` the server
-validates the arguments, applies the budget caps, builds the request and returns it without
+validates the arguments, applies the budget and bid caps, builds the request and returns it without
 contacting Reddit:
 
 ```json
@@ -580,7 +825,7 @@ Request: `POST /ad_accounts/{account_id}/ad_groups`.
 | `budget` | number | yes | Whole currency units, greater than 0. Checked against the cap for its type; a lifetime budget must also average at most the daily cap per day of the flight. Sent as `goal_value` |
 | `bid_strategy` | enum | yes | `BIDLESS`, `MAXIMIZE_VOLUME`, `TARGET_CPX` or `MANUAL_BIDDING`. See below |
 | `bid_type` | enum | yes | `CPC`, `CPM`, `CPV`, `CPV6` or `CPV15`. Must fit the campaign objective |
-| `bid` | number | depends | Whole currency units, greater than 0. Sent as `bid_value`. See below |
+| `bid` | number | depends | Whole currency units, greater than 0 and at most `REDDIT_ADS_MAX_BID` (default 50). Sent as `bid_value`. See below |
 | `optimization_goal` | enum | no | See [optimization goals](#enum-values). Needed for conversion, video view, catalog sales and app install campaigns. Cannot be changed later |
 | `start_time` | string | no | ISO 8601 with seconds and time zone. Omit to start today. Required when `end_time` is set |
 | `end_time` | string | no | ISO 8601 with seconds and time zone, after `start_time`. Required for a lifetime budget |
@@ -601,7 +846,8 @@ Bid strategy and `bid`:
 | `TARGET_CPX` | `bid` is the target cost per action | Required |
 | `MANUAL_BIDDING` | `bid` is your fixed bid | Required |
 
-The server checks these rules, the budget cap and the schedule rules before sending. Whether the
+The server checks these rules, the budget cap, the
+[bid cap](write-safety.md#bid-cap) and the schedule rules before sending. Whether the
 combination of objective, bid type and optimization goal is valid is decided by Reddit.
 
 ```json
@@ -675,7 +921,7 @@ and says in `notes` that this check was not made.
 | `status` | enum | no | `ACTIVE` or `PAUSED`. To archive or delete use `reddit_ads_set_status` |
 | `start_time` | string | no | New start, ISO 8601 with seconds and time zone |
 | `end_time` | string or null | no | New end, ISO 8601 with seconds and time zone. `null` removes the end date |
-| `bid` | number | no | New bid in whole currency units, greater than 0. Not checked against a cap |
+| `bid` | number | no | New bid in whole currency units, greater than 0 and at most `REDDIT_ADS_MAX_BID` (default 50). A bid above it is refused before anything is sent, also in a dry run |
 | `targeting` | object | no | See [targeting object](#targeting-object) |
 | `dry_run` | boolean | no | Default `false` |
 
@@ -807,15 +1053,15 @@ optional. Unknown keys are rejected.
 
 | Key | Type | Notes |
 |---|---|---|
-| `geolocations` | string[] | Geolocation ids to target, for example country codes such as `US` or `DE` |
+| `geolocations` | string[] | Geolocation ids to target, for example country codes such as `US` or `DE`. From `reddit_ads_search_locations` |
 | `excluded_geolocations` | string[] | Geolocation ids to exclude |
-| `communities` | string[] | Subreddit names to target, without the `r/` prefix |
+| `communities` | string[] | Subreddit names to target, without the `r/` prefix. From `reddit_ads_search_communities` |
 | `excluded_communities` | string[] | Subreddit names to exclude |
-| `interests` | string[] | Interest ids to target (Reddit allows up to 200) |
+| `interests` | string[] | Interest ids to target (Reddit allows up to 200). From `reddit_ads_list_interests` |
 | `excluded_interests` | string[] | Interest ids to exclude (up to 200) |
-| `keywords` | string[] | Keywords to target (up to 1000) |
+| `keywords` | string[] | Keywords to target (up to 1000). `reddit_ads_suggest_keywords` gives ideas |
 | `excluded_keywords` | string[] | Keywords to exclude (up to 2000) |
-| `custom_audience_ids` | string[] | Custom audience ids to target |
+| `custom_audience_ids` | string[] | Custom audience ids to target. From `reddit_ads_list_custom_audiences` |
 | `excluded_custom_audience_ids` | string[] | Custom audience ids to exclude |
 | `locations` | enum[] | Ad placements: `FEED`, `COMMENTS_PAGE` |
 | `platforms` | enum[] | `ALL`, `DESKTOP`, `DESKTOP_LEGACY`, `MOBILE_NATIVE`, `MOBILE_WEB`, `MOBILE_WEB_3X`, `SHREDTOP` |
@@ -824,8 +1070,10 @@ optional. Unknown keys are rejected.
 | `gender` | enum | `FEMALE` or `MALE`, to target one gender only |
 | `expand_targeting` | boolean | Let Reddit expand the audience beyond the given targeting |
 
-The list size limits are Reddit's. The server does not check them. This server has no tool that
-looks up interest ids, geolocation ids or custom audience ids.
+The list size limits are Reddit's. The server does not check them. The
+[targeting lookup tools](#targeting-lookups) find the values for communities, interests,
+geolocations, keywords and custom audiences. Reddit's mobile carrier and device model targeting
+are not part of this object, so the server has no lookup for them.
 
 ## Enum values
 

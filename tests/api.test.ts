@@ -160,7 +160,7 @@ describe('getReport', () => {
     expect(r.truncated).toBe(false);
   });
 
-  it('follows next_url with GET and flags truncation at the limit', async () => {
+  it('follows next_url with POST and flags truncation at the limit', async () => {
     const next = 'https://ads-api.reddit.com/api/v3/ad_accounts/a/reports?page.token=p2';
     const { api, calls } = client((c) => {
       if (isToken(c.url)) return TOKEN_OK;
@@ -178,7 +178,7 @@ describe('getReport', () => {
       fields: ['CLICKS'],
       limit: 3,
     });
-    expect(calls.map((c) => c.method)).toEqual(['POST', 'POST', 'GET']);
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'POST', 'POST']);
     expect(r.rows).toEqual([{ clicks: 1 }, { clicks: 2 }, { clicks: 3 }]);
     expect(r.truncated).toBe(true);
   });

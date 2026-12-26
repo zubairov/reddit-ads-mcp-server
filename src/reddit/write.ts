@@ -1,5 +1,6 @@
 import {
   assertLifetimePace,
+  assertWithinBid,
   assertWithinBudget,
   type BudgetCaps,
   type BudgetKind,
@@ -192,6 +193,13 @@ function budgetMicro(kind: BudgetKind, amount: number, caps: BudgetCaps, label: 
   return micro;
 }
 
+/** Validates a bid against the bid cap and returns it in microcurrency. */
+function bidMicro(amount: number, caps: BudgetCaps): number {
+  const micro = positiveMicro(amount, 'bid');
+  assertWithinBid(amount, caps);
+  return micro;
+}
+
 function requireChange(data: Row, what: string): void {
   if (Object.keys(data).length === 0) throw new Error(`Nothing to update: give at least ${what}`);
 }
@@ -257,7 +265,7 @@ export function buildCreateAdGroupRequest(args: CreateAdGroupArgs, caps: BudgetC
       throw new Error('bid must be omitted when bid_strategy is BIDLESS (Reddit sets the bid)');
     }
   } else if (args.bid !== undefined) {
-    data.bid_value = positiveMicro(args.bid, 'bid');
+    data.bid_value = bidMicro(args.bid, caps);
   } else if (bidStrategy !== 'MAXIMIZE_VOLUME') {
     throw new Error(`bid is required when bid_strategy is ${bidStrategy}`);
   }
@@ -307,7 +315,7 @@ export function buildCreateAdGroupRequest(args: CreateAdGroupArgs, caps: BudgetC
 }
 
 /** PATCH /ad_groups/{id}, schema AdGroupPatch. Budget changes go through the budget builder. */
-export function buildUpdateAdGroupRequest(args: UpdateAdGroupArgs): WriteRequest {
+export function buildUpdateAdGroupRequest(args: UpdateAdGroupArgs, caps: BudgetCaps): WriteRequest {
   const data: Row = {};
   if (args.name !== undefined) data.name = entityName(args.name);
   if (args.status !== undefined)
@@ -323,7 +331,7 @@ export function buildUpdateAdGroupRequest(args: UpdateAdGroupArgs): WriteRequest
   ) {
     throw new Error('end_time must be after start_time');
   }
-  if (args.bid !== undefined) data.bid_value = positiveMicro(args.bid, 'bid');
+  if (args.bid !== undefined) data.bid_value = bidMicro(args.bid, caps);
   if (args.targeting !== undefined) data.targeting = buildTargeting(args.targeting);
   requireChange(data, 'one of name, status, start_time, end_time, bid, targeting');
   return {

@@ -1,10 +1,12 @@
 export const ENV_ENABLE_WRITES = 'REDDIT_ADS_ENABLE_WRITES';
 export const ENV_MAX_DAILY_BUDGET = 'REDDIT_ADS_MAX_DAILY_BUDGET';
 export const ENV_MAX_LIFETIME_BUDGET = 'REDDIT_ADS_MAX_LIFETIME_BUDGET';
+export const ENV_MAX_BID = 'REDDIT_ADS_MAX_BID';
 
 /** Caps in whole units of the account currency. */
 export const DEFAULT_MAX_DAILY_BUDGET = 1000;
 export const DEFAULT_MAX_LIFETIME_BUDGET = 20000;
+export const DEFAULT_MAX_BID = 50;
 
 export const READ_SCOPES = ['adsread'];
 export const WRITE_SCOPES = ['adsread', 'adsedit'];
@@ -14,6 +16,8 @@ export interface BudgetCaps {
   maxDailyBudget: number;
   /** Largest lifetime budget or campaign spend cap a tool call may set, in currency units. */
   maxLifetimeBudget: number;
+  /** Largest bid a tool call may set on an ad group, in currency units. */
+  maxBid: number;
 }
 
 export type BudgetKind = 'daily' | 'lifetime';
@@ -62,6 +66,20 @@ export function assertWithinBudget(
   if (!(typeof cap === 'number' && Number.isFinite(cap) && amount <= cap)) {
     throw new BudgetLimitError(
       `Refused: ${label} of ${amount} exceeds the ${kind} budget cap of ${cap} set by ${envName}. Nothing was sent to Reddit. Raise ${envName} to allow it.`,
+    );
+  }
+}
+
+/**
+ * Refuses a bid above the configured cap, so a slipped decimal point (500 for
+ * 0.50) is stopped here. Called while a request is built, like the budget check.
+ */
+export function assertWithinBid(amount: number, caps: Pick<BudgetCaps, 'maxBid'>): void {
+  const cap = caps.maxBid;
+  // A cap that is not a number must block, not pass, the comparison below.
+  if (!(typeof cap === 'number' && Number.isFinite(cap) && amount <= cap)) {
+    throw new BudgetLimitError(
+      `Refused: bid of ${amount} exceeds the bid cap of ${cap} set by ${ENV_MAX_BID}. Nothing was sent to Reddit. Raise ${ENV_MAX_BID} to allow it.`,
     );
   }
 }

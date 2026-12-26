@@ -16,6 +16,7 @@ export function testConfig(over: Partial<ResolvedConfig> = {}): ResolvedConfig {
     writesEnabled: false,
     maxDailyBudget: 1000,
     maxLifetimeBudget: 20000,
+    maxBid: 50,
     ...over,
   };
 }

@@ -20,7 +20,7 @@ src/
   server.ts           Builds the McpServer and the MCP instructions
   version.ts          VERSION, read from package.json
   config.ts           Reads every environment variable into ResolvedConfig
-  safety.ts           Write gate, OAuth scope lists, budget caps, lifetime pace check
+  safety.ts           Write gate, OAuth scope lists, budget and bid caps, lifetime pace check
   dotenv.ts           Loads the .env file; lists the settings a working-directory .env may not set
   logging.ts          JSON logger on stderr
   auth/
@@ -119,7 +119,7 @@ in the pull request which of the two you did.
    `src/tools/register.ts` with `readOnlyHint: true`.
 3. For a write: add a request builder to `src/reddit/write.ts` and register the tool in
    `src/tools/write.ts`. A write tool must take money in whole currency units, apply
-   `assertWithinBudget` to every budget it sets, default new entities to `PAUSED`, accept
+   `assertWithinBudget` to every budget and `assertWithinBid` to every bid it sets, default new entities to `PAUSED`, accept
    `dry_run`, and set its annotations.
 4. Add tests.
 5. Document the tool in `docs/tools.md` and the README table, and add a line to `CHANGELOG.md`.
@@ -148,48 +148,11 @@ release workflow can publish the package. Dependabot updates the SHA and the com
 
 ## Releasing
 
-Releases are published by `.github/workflows/release.yml` when a GitHub release is published.
+Releases are published by `.github/workflows/release.yml` when a GitHub release is published: first
+to npm, then to the [MCP registry](https://registry.modelcontextprotocol.io). The one-time setup,
+the steps for each release, how to verify one and how to do a dry run are in
+[releasing.md](releasing.md).
 
-1. Set the new version in all places that carry it:
-   - `version` in `package.json` and `package-lock.json` (`npm version <x.y.z> --no-git-tag-version`)
-   - `version` and `packages[0].version` in `server.json`
-   - the default shown for `REDDIT_ADS_USER_AGENT` in `README.md`
-
-   `VERSION` (`src/version.ts`) and the default user agent are read from `package.json` at
-   runtime and need no edit. The package smoke test fails when `--version` or
-   `serverInfo.version` differs from `package.json`.
-2. In `CHANGELOG.md`, give the new version its release date.
-3. Run `npm run check` and `npm run smoke:package`.
-4. Merge to `main` and wait for CI.
-5. Create a GitHub release with the tag `v<version>`, for example `v0.2.0`, on that commit. The
-   tag must equal `v` plus the version in `package.json`, or the workflow stops.
-
-The workflow then:
-
-1. Verifies that the run is on a tag and that the tag matches `package.json`.
-2. Runs the full CI workflow.
-3. Refuses to continue if that version is already on npm.
-4. Runs `npm publish --provenance --access public`. `prepublishOnly` builds `dist/` from the
-   tagged commit. A prerelease version such as `0.3.0-rc.1` is published under the `next`
-   dist-tag, any other version under `latest`.
-
-To rehearse a release without publishing, start the workflow by hand (Actions, Release, Run
-workflow) from a tag and leave `dry_run` checked. It then runs `npm publish --dry-run`.
-
-### One-time setup
-
-Publishing authenticates through npm trusted publishing (OIDC), so no npm token is stored in the
-repository. This has to be configured once and is described in the header of `release.yml`:
-
-- On npmjs.com, add a trusted publisher to the package: GitHub Actions, user `zubairov`,
-  repository `reddit-ads-mcp-server`, workflow `release.yml`, environment `npm`.
-- In the GitHub repository, create an environment named `npm`.
-
-The same header describes a fallback that uses an `NPM_TOKEN` secret.
-
-### MCP registry
-
-`server.json` describes the package for the [MCP registry](https://registry.modelcontextprotocol.io),
-and `mcpName` in `package.json` is the ownership marker the registry checks in the published npm
-package. No workflow publishes to the registry. After an npm release, publish `server.json` by
-hand with the registry's `mcp-publisher` CLI if the listing should be updated.
+`server.json` describes the package for the registry, and `mcpName` in `package.json` is the
+ownership marker the registry reads from the published npm package. `tests/release-metadata.test.ts`
+keeps the versions and names in `server.json`, `package.json` and `package-lock.json` in step.

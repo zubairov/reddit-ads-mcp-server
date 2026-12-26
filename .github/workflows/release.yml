@@ -1,17 +1,21 @@
 name: Release
 
-# Publishes to npm when a GitHub release is published. There is no pull_request trigger,
-# and the publish job repeats that as a condition, so a PR can never reach the publish step.
+# Publishes to npm, then to the MCP registry, when a GitHub release is published. There is no
+# pull_request trigger, and the publishing jobs repeat that as a condition, so a PR can never
+# reach a publish step. The owner's steps are in docs/releasing.md.
 #
-# Authentication is npm trusted publishing (OIDC): no long-lived token is stored anywhere.
+# npm authentication is trusted publishing (OIDC): no long-lived token is stored anywhere.
 # One-time setup on npmjs.com -> package reddit-ads-mcp-server -> Settings -> Trusted
 # Publisher -> GitHub Actions:
 #   organization or user: zubairov
 #   repository:           reddit-ads-mcp-server
 #   workflow filename:    release.yml
 #   environment:          npm
-# Trusted publishing needs npm >= 11.5.1, which the Node 24 from .nvmrc ships. Provenance
-# attestations are generated automatically for a public repo published this way.
+#   allowed actions:      npm publish
+# A new trusted publisher expires unless it publishes successfully within 2 days, so set it
+# up shortly before a release. Trusted publishing needs npm >= 11.5.1 and Node >= 22.14,
+# which the Node 24 from .nvmrc provides. Provenance attestations are generated
+# automatically for a public repo published this way.
 #
 # NPM_TOKEN fallback, if trusted publishing is not configured: create a granular access
 # token on npmjs.com (read and write, this package only, "bypass 2FA" enabled), save it as
@@ -20,6 +24,10 @@ name: Release
 #     NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 # Keep "id-token: write" and --provenance: the token then authenticates the publish and
 # OIDC is still used to sign the provenance attestation.
+#
+# MCP registry authentication is GitHub OIDC as well (mcp-publisher login github-oidc). The
+# registry grants io.github.<repository owner>/* to a workflow in that owner's repository,
+# so it needs no setup and no secret.
 
 on:
   release:
@@ -28,7 +36,7 @@ on:
     # Start the run from a tag ("Use workflow from" -> Tags), not from a branch.
     inputs:
       dry_run:
-        description: Run npm publish --dry-run (publishes nothing)
+        description: Run npm publish --dry-run (publishes nothing, skips the MCP registry)
         type: boolean
         default: true
 
@@ -117,4 +125,106 @@ jobs:
         env:
           DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
-        run: npm publish --provenance --access public --tag "$DIST_TAG" $DRY_RUN
+        run: |
+          # shellcheck disable=SC2086 # DRY_RUN is "--dry-run" or empty; empty must add no argument
+          npm publish --provenance --access public --tag "$DIST_TAG" $DRY_RUN
+
+  registry:
+    name: Publish to the MCP registry
+    needs: [verify, publish]
+    # Only after a real npm publish: a dry run leaves nothing on npm for the registry to
+    # verify. A prerelease (npm dist-tag "next") is not listed in the registry.
+    if: >-
+      needs.verify.outputs.dist_tag == 'latest' &&
+      (github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # OIDC token that mcp-publisher exchanges for a registry token
+    env:
+      # mcp-publisher is a release asset of modelcontextprotocol/registry. Dependabot does
+      # not update it: change the version and the linux_amd64 archive checksum together
+      # (docs/releasing.md, "Updating mcp-publisher").
+      MCP_PUBLISHER_VERSION: v1.8.42
+      MCP_PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # tests/release-metadata.test.ts checks the same fields against package.json in CI.
+      # This repeats it against the tag, next to the step that publishes them.
+      - name: Check server.json matches the tag
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+
+          const expected = process.env.VERSION;
+          const server = JSON.parse(readFileSync('server.json', 'utf8'));
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const problems = [];
+          const check = (what, actual, wanted) => {
+            if (actual !== wanted) problems.push(`${what} is ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`);
+          };
+          check('server.json version', server.version, expected);
+          check('server.json name (must equal package.json mcpName)', server.name, pkg.mcpName);
+          const packages = server.packages ?? [];
+          if (packages.length === 0) problems.push('server.json has no packages');
+          packages.forEach((entry, index) => {
+            check(`server.json packages[${index}].registryType`, entry.registryType, 'npm');
+            check(`server.json packages[${index}].identifier`, entry.identifier, pkg.name);
+            check(`server.json packages[${index}].version`, entry.version, expected);
+          });
+          for (const problem of problems) console.log(`::error file=server.json::${problem}`);
+          if (problems.length > 0) process.exit(1);
+          console.log(`server.json describes ${pkg.name}@${expected} as ${server.name}`);
+          JS
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Two independent checks: the checksum pinned above, and the Sigstore bundle that proves
+      # the archive was built by the registry's own release workflow for this tag.
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --retry 3 --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          echo "$MCP_PUBLISHER_SHA256  $archive" | sha256sum --check --strict
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          mkdir mcp-publisher-bin
+          tar -xzf "$archive" -C mcp-publisher-bin mcp-publisher
+          mcp-publisher-bin/mcp-publisher --version
+      # The registry reads mcpName from the published package, and a new version can take a
+      # moment to appear on the npm registry after npm publish returns.
+      - name: Wait for the version on npm and check its mcpName
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          expected="$(node -p "require('./server.json').name")"
+          until [ "$(npm view --registry=https://registry.npmjs.org --prefer-online -- "$name@$VERSION" version 2>/dev/null)" = "$VERSION" ]; do
+            echo "$name@$VERSION is not on npm yet, checking again in 15 seconds."
+            sleep 15
+          done
+          published="$(npm view --registry=https://registry.npmjs.org --prefer-online -- "$name@$VERSION" mcpName)"
+          if [ "$published" != "$expected" ]; then
+            echo "::error::$name@$VERSION on npm has mcpName '$published', but server.json is named '$expected'. The registry would reject it."
+            exit 1
+          fi
+      # Login comes last so the short-lived registry token is not spent waiting.
+      - name: Log in to the MCP registry
+        run: |
+          "$RUNNER_TEMP/mcp-publisher-bin/mcp-publisher" login github-oidc
+      # --skip-existing accepts an identical version that is already listed, so this job can
+      # be re-run after a lost response. Different content for a listed version still fails.
+      - name: Publish server.json
+        run: |
+          "$RUNNER_TEMP/mcp-publisher-bin/mcp-publisher" publish --skip-existing server.json
