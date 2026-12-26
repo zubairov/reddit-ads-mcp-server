@@ -1,127 +1,202 @@
 # reddit-ads-mcp-server
 
-Read-only [MCP](https://modelcontextprotocol.io) server that pulls ad performance from the
-[Reddit Ads API v3](https://ads-api.reddit.com/docs/v3/api/reddit-advertising-api).
-It only requests the `adsread` scope and has no tool that changes anything in the ad account.
+[![npm version](https://img.shields.io/npm/v/reddit-ads-mcp-server)](https://www.npmjs.com/package/reddit-ads-mcp-server)
+[![CI](https://github.com/zubairov/reddit-ads-mcp-server/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zubairov/reddit-ads-mcp-server/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/reddit-ads-mcp-server)](LICENSE)
 
-## Tools
+An [MCP](https://modelcontextprotocol.io) server for the
+[Reddit Ads API v3](https://ads-api.reddit.com/docs/v3/api/reddit-advertising-api). It runs over
+stdio and lets an MCP client such as Claude Code read ad accounts, campaigns, ad groups, ads and
+performance reports. It is read-only by default: the tools that create or change campaigns, ad
+groups, budgets and statuses exist only when you turn them on, and they run behind budget caps.
+The server converts between Reddit's microcurrency and whole currency units, so tool arguments
+and report metrics are plain amounts such as 37.5.
 
-| Tool | What it returns |
-|---|---|
-| `reddit_ads_whoami` | The authenticated Reddit user, granted scopes, default ad account |
-| `reddit_ads_list_accounts` | Ad accounts owned by the user's businesses (id, currency, time zone) |
-| `reddit_ads_list_campaigns` | Campaigns in an ad account |
-| `reddit_ads_list_ad_groups` | Ad groups, optionally for one campaign |
-| `reddit_ads_list_ads` | Ads, optionally for one campaign or ad group |
-| `reddit_ads_get_performance_report` | Metrics over a date range, optionally split by breakdowns |
+## Quick start
 
-### `reddit_ads_get_performance_report`
+You need Node.js 22.12 or later.
 
-| Argument | Notes |
-|---|---|
-| `account_id` | Optional when `REDDIT_ADS_ACCOUNT_ID` is set |
-| `start_date`, `end_date` | `YYYY-MM-DD`, both inclusive, UTC days |
-| `fields` | Default `IMPRESSIONS, CLICKS, SPEND, CTR, CPC, ECPM, CURRENCY`. Any metric from Reddit's [metric reference](https://ads-api.reddit.com/docs/v3/guides/programs/reporting/metric-reference) |
-| `breakdowns` | Up to 3 of `DATE, HOUR, CAMPAIGN_ID, AD_GROUP_ID, AD_ID, COUNTRY, REGION, COMMUNITY, PLACEMENT, ...` |
-| `time_zone_id` | IANA zone for `DATE`/`HOUR` breakdowns, default UTC |
-| `filter` | Reddit filter string, e.g. `campaign:id==123456` |
-| `limit` | Max rows, default 500; `truncated` tells you when more exist |
-
-Money metrics (`spend`, `cpc`, `cpv`, `ecpm`, `*_ecpa`, `conversion_*_total_value`) are converted from
-Reddit's microcurrency to whole units of the account currency.
-
-## Setup
-
-1. **Create a Reddit app.** In Reddit Ads Manager open *Business → Developer Portal* (business admins
-   only) and create an app with the redirect URI `http://localhost:8787/callback`.
-2. **Configure credentials** in the environment or a `.env` file in the directory the server starts in:
+1. Create a Reddit app. In Reddit Ads Manager open **Business > Developer Portal** (business
+   admins only) and create an app with the redirect URI `http://localhost:8787/callback`.
+2. Put the app's credentials in the environment, or in a `.env` file in the directory you run
+   the commands from:
 
    ```
    REDDIT_ADS_CLIENT_ID=...
    REDDIT_ADS_CLIENT_SECRET=...
-   # optional
-   REDDIT_ADS_ACCOUNT_ID=...
-   REDDIT_ADS_USER_AGENT=node:reddit-ads-mcp-server:v0.1.0 (by /u/your_username)
    ```
 
-3. **Log in once** (opens Reddit's consent page; needs the redirect URI above to be free locally):
+3. Log in once. This prints a Reddit consent URL, waits for the callback on the redirect URI and
+   stores a refresh token:
 
    ```bash
-   npx -y reddit-ads-mcp-server login    # stores a refresh token
-   npx -y reddit-ads-mcp-server doctor   # shows the resolved config without secrets
+   npx -y reddit-ads-mcp-server login
+   npx -y reddit-ads-mcp-server doctor   # resolved configuration, without secrets
    ```
 
-   The refresh token is stored in `~/.config/reddit-ads-mcp/credentials.json` (mode 600). Set
-   `REDDIT_ADS_REFRESH_TOKEN` instead to run without the file, e.g. in a container or cloud session.
+4. Register the server with your MCP client. For Claude Code:
+
+   ```bash
+   claude mcp add reddit-ads --scope user \
+     -e REDDIT_ADS_CLIENT_ID=... -e REDDIT_ADS_CLIENT_SECRET=... \
+     -- npx -y reddit-ads-mcp-server
+   ```
+
+Then ask the client to call `reddit_ads_whoami` to check the connection.
+
+## Tools
+
+Full arguments, example calls and example results are in [docs/tools.md](docs/tools.md).
+
+### Read tools (always available)
+
+| Tool | What it returns |
+|---|---|
+| `reddit_ads_whoami` | The authenticated Reddit user, granted scopes, default ad account, whether writes are enabled |
+| `reddit_ads_list_accounts` | Ad accounts owned by the user's businesses (id, currency, time zone) |
+| `reddit_ads_list_campaigns` | Campaigns in an ad account |
+| `reddit_ads_get_campaign` | One campaign by id |
+| `reddit_ads_list_ad_groups` | Ad groups, optionally for one campaign |
+| `reddit_ads_get_ad_group` | One ad group by id, with budget, bid, schedule and targeting |
+| `reddit_ads_list_ads` | Ads, optionally for one campaign or ad group |
+| `reddit_ads_list_funding_instruments` | Payment sources of an ad account |
+| `reddit_ads_get_bid_suggestion` | Reddit's suggested bid range for a planned ad group |
+| `reddit_ads_get_performance_report` | Metrics over a date range, optionally split by breakdowns |
+
+### Write tools (only with `REDDIT_ADS_ENABLE_WRITES=1`)
+
+| Tool | What it does |
+|---|---|
+| `reddit_ads_create_campaign` | Creates a campaign, paused by default |
+| `reddit_ads_update_campaign` | Renames a campaign, sets its spend cap, pauses or activates it |
+| `reddit_ads_create_ad_group` | Creates an ad group with budget, bidding, schedule and targeting, paused by default |
+| `reddit_ads_update_ad_group` | Changes an ad group's name, status, schedule, bid or targeting |
+| `reddit_ads_update_ad_group_budget` | Sets an ad group's daily or lifetime budget |
+| `reddit_ads_set_status` | Pauses, activates, archives or deletes a campaign, ad group or ad |
+
+There is no tool that creates ads, posts or creatives. Create those in Reddit Ads Manager.
+
+## Safety model
+
+- Writes are off unless `REDDIT_ADS_ENABLE_WRITES` is `1` or `true`. When off, the write tools are
+  not registered and `login` requests only the `adsread` scope.
+- Every budget and spend cap is checked against `REDDIT_ADS_MAX_DAILY_BUDGET` (default 1000) or
+  `REDDIT_ADS_MAX_LIFETIME_BUDGET` (default 20000) before any request is sent. A lifetime budget
+  must also average at most the daily cap per day of its flight.
+- Campaigns and ad groups are created `PAUSED` unless the call passes `status: "ACTIVE"`.
+- Every write tool accepts `dry_run: true`, which returns the exact HTTP request without sending it.
+- Money arguments are whole currency units with at most 2 decimals, never raw microcurrency.
+- Write tools reject unknown arguments, so a misspelled `dryRun` or `spendCap` is an error and
+  not a silently dropped setting.
+- The write switch, the budget caps and the URL overrides are never taken from a `.env` file
+  that just happens to be in the working directory.
+
+Details, the limits of these checks and a recommended workflow are in
+[docs/write-safety.md](docs/write-safety.md).
+
+## Configuration
+
+Variables are read from the environment and from a `.env` file: the one named in
+`REDDIT_ADS_ENV_FILE`, otherwise `.env` in the working directory. Variables already set in the
+environment are not overwritten by the file.
+
+The variables marked "not from `./.env`" below decide whether money can be spent and where
+credentials are sent. An MCP client often starts the server in the project directory, so the
+server ignores them in a `.env` it merely found there. Set them in the server's environment (for
+example with `-e` in `claude mcp add`) or in a file you name in `REDDIT_ADS_ENV_FILE`. `doctor`
+lists what it skipped as `env_file_ignored=`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `REDDIT_ADS_CLIENT_ID` | none, required | Client id of the Reddit app |
+| `REDDIT_ADS_CLIENT_SECRET` | none, required | Client secret of the Reddit app |
+| `REDDIT_ADS_REDIRECT_URI` | `http://localhost:8787/callback` | Must equal the app's redirect URI. `login` listens on it |
+| `REDDIT_ADS_REFRESH_TOKEN` | none | Refresh token to use instead of the token file |
+| `REDDIT_ADS_ACCOUNT_ID` | none | Ad account used when a tool call has no `account_id` |
+| `REDDIT_ADS_USER_AGENT` | `node:reddit-ads-mcp-server:v0.2.0` | Reddit asks for `platform:app-id:version (by /u/username)` |
+| `REDDIT_ADS_SCOPES` | `adsread`, or `adsread,adsedit` with writes enabled | Comma-separated scopes requested by `login` |
+| `REDDIT_ADS_TOKEN_FILE` | `~/.config/reddit-ads-mcp/credentials.json` (under `$XDG_CONFIG_HOME` when that is set) | Where `login` stores the refresh token |
+| `REDDIT_ADS_ENV_FILE` | `./.env` | Path of the `.env` file to load. A file named here may set every variable |
+| `REDDIT_ADS_ENABLE_WRITES` | off | `1` or `true` registers the write tools. Not from `./.env` |
+| `REDDIT_ADS_MAX_DAILY_BUDGET` | `1000` | Largest daily ad group budget a call may set, in account currency units. Not from `./.env` |
+| `REDDIT_ADS_MAX_LIFETIME_BUDGET` | `20000` | Largest lifetime budget or campaign spend cap a call may set, in account currency units. Not from `./.env` |
+| `REDDIT_ADS_DEBUG` | off | `1` or `true` writes debug logs to stderr |
+| `REDDIT_ADS_API_BASE_URL` | `https://ads-api.reddit.com/api/v3` | API endpoint override, for testing against a stub. Not from `./.env` |
+| `REDDIT_ADS_AUTHORIZE_URL` | `https://www.reddit.com/api/v1/authorize` | OAuth authorize endpoint override. Not from `./.env` |
+| `REDDIT_ADS_TOKEN_URL` | `https://www.reddit.com/api/v1/access_token` | OAuth token endpoint override. Not from `./.env` |
+
+The refresh token is stored in the token file with mode 600. See [SECURITY.md](SECURITY.md) for
+what is stored and where.
+
+## Commands
+
+```
+reddit-ads-mcp-server            Start the MCP server over stdio (default)
+reddit-ads-mcp-server login      One-time OAuth login, stores a refresh token
+reddit-ads-mcp-server logout     Remove the stored refresh token
+reddit-ads-mcp-server doctor     Print the resolved configuration without secrets
+reddit-ads-mcp-server --help
+reddit-ads-mcp-server --version
+```
 
 ## Use with Claude Code
 
-On your own machine, for all projects:
+### On your own machine
+
+Run `login` once as shown in the quick start, then add the server for all your projects with
+`claude mcp add` (step 4 above). To enable the write tools, log in again with the variable set so
+the token gets the `adsedit` scope, and pass the same variable to the server:
 
 ```bash
+REDDIT_ADS_ENABLE_WRITES=1 npx -y reddit-ads-mcp-server login
+
 claude mcp add reddit-ads --scope user \
   -e REDDIT_ADS_CLIENT_ID=... -e REDDIT_ADS_CLIENT_SECRET=... \
+  -e REDDIT_ADS_ENABLE_WRITES=1 -e REDDIT_ADS_MAX_DAILY_BUDGET=100 \
   -- npx -y reddit-ads-mcp-server
 ```
 
-### Cloud sessions (claude.ai/code, scheduled tasks)
+### Cloud sessions
 
-Cloud sessions only see servers declared in the repository's `.mcp.json`, so commit this entry to
-each repo that should have the tools:
+Cloud sessions (claude.ai/code, scheduled tasks) only see servers declared in the repository's
+`.mcp.json`, cannot run the interactive `login`, and need two domains on the network allowlist:
+`www.reddit.com` and `ads-api.reddit.com`. Credentials go into the cloud environment's variables,
+where anyone who can use that environment can read them. The full setup is in
+[docs/cloud-sessions.md](docs/cloud-sessions.md).
 
-```json
-{
-  "mcpServers": {
-    "reddit-ads": {
-      "command": "npx",
-      "args": ["-y", "reddit-ads-mcp-server"],
-      "env": {
-        "REDDIT_ADS_CLIENT_ID": "${REDDIT_ADS_CLIENT_ID:-}",
-        "REDDIT_ADS_CLIENT_SECRET": "${REDDIT_ADS_CLIENT_SECRET:-}",
-        "REDDIT_ADS_REFRESH_TOKEN": "${REDDIT_ADS_REFRESH_TOKEN:-}",
-        "REDDIT_ADS_ACCOUNT_ID": "${REDDIT_ADS_ACCOUNT_ID:-}"
-      }
-    }
-  }
-}
-```
+## Things worth knowing
 
-Then, in the cloud environment's settings:
-
-- **Environment variables:** `REDDIT_ADS_CLIENT_ID`, `REDDIT_ADS_CLIENT_SECRET`,
-  `REDDIT_ADS_REFRESH_TOKEN` (and optionally `REDDIT_ADS_ACCOUNT_ID`). Copy the refresh token from a
-  local login with `jq -r .refreshToken ~/.config/reddit-ads-mcp/credentials.json | pbcopy`.
-  Anyone who can use the environment can read these values, so keep it a personal environment.
-- **Network access:** *Limited*, with "Allow package managers" on, and these allowed domains:
-  `www.reddit.com` and `ads-api.reddit.com`.
-
-## Environment
-
-| Variable | Purpose |
-|---|---|
-| `REDDIT_ADS_CLIENT_ID`, `REDDIT_ADS_CLIENT_SECRET` | Required. From the Reddit app |
-| `REDDIT_ADS_REDIRECT_URI` | Must equal the app's redirect URI. Default `http://localhost:8787/callback` |
-| `REDDIT_ADS_REFRESH_TOKEN` | Use instead of the token file |
-| `REDDIT_ADS_ACCOUNT_ID` | Default ad account for tool calls |
-| `REDDIT_ADS_USER_AGENT` | Reddit asks for `platform:app-id:version (by /u/username)` |
-| `REDDIT_ADS_SCOPES` | Comma-separated override, default `adsread` |
-| `REDDIT_ADS_TOKEN_FILE` | Override the credentials path |
-| `REDDIT_ADS_ENV_FILE` | `.env` file to load, default `./.env` |
-| `REDDIT_ADS_DEBUG=1` | Debug logs on stderr |
+- Report date ranges are inclusive UTC days: `start_date` and `end_date` are both part of the report.
+- Delivery data goes back 24 months and can take up to 6 hours to stabilize.
+- Reddit allows 60 report requests per minute. The server waits and retries on HTTP 429.
+- Report money metrics are returned in whole currency units. Campaign and ad group objects keep
+  Reddit's raw microcurrency in `goal_value`, `bid_value` and `spend_cap`, and add
+  `goal_value_amount`, `bid_value_amount` and `spend_cap_amount` in whole currency units.
+- Ad accounts that are only shared with a business are not returned by `reddit_ads_list_accounts`.
+  Pass their id directly as `account_id`.
 
 ## Development
 
 ```bash
-npm install && npm run build
-npm test        # vitest, no network
-npm run lint    # biome
-npm run inspect # MCP Inspector against the built server
-node scripts/smoke.mjs 30   # live end-to-end check, needs a completed login
+npm ci
+npm run check          # lint, typecheck, tests with coverage, build
+npm run smoke:package  # packs the build, installs it into an empty project, runs it over stdio
 ```
 
-## Limits worth knowing
+The tests use no network and no Reddit account. CI (`.github/workflows/ci.yml`) runs the same
+scripts on Node 22 and 24. A release is published to npm by `.github/workflows/release.yml` when
+a GitHub release tagged `v<version>` is published. Layout, conventions and the release steps are
+in [docs/development.md](docs/development.md); see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Reddit allows 60 report requests per minute per authorized user; the client backs off on HTTP 429.
-- Delivery data goes back 24 months and can take up to 6 hours to stabilize.
-- Ad accounts that are only *shared with* a business are not returned by `reddit_ads_list_accounts`;
-  pass their id directly as `account_id`.
+## Documentation
+
+- [docs/tools.md](docs/tools.md): reference for every tool
+- [docs/write-safety.md](docs/write-safety.md): the write gate, scopes, budget caps and dry runs
+- [docs/cloud-sessions.md](docs/cloud-sessions.md): Claude Code cloud setup
+- [docs/troubleshooting.md](docs/troubleshooting.md): login, scope, rate limit and report problems
+- [docs/development.md](docs/development.md): layout, scripts, tests and releases
+- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
+
+## License
+
+[MIT](LICENSE)
