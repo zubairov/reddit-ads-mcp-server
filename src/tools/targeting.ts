@@ -77,7 +77,7 @@ export function registerTargetingTools(
     'reddit_ads_suggest_communities',
     {
       description:
-        'Communities (subreddits) Reddit suggests for a list of topics and/or a website. Give keywords, website_url or both. Put the `name` of a result into targeting.communities of an ad group.',
+        'Communities (subreddits) Reddit suggests for a list of topics and/or a website. Give keywords, website_url or both. Single words and community names work as keywords ("salesforce", "crm"); a multi-word phrase can return nothing. Put the `name` of a result into targeting.communities of an ad group.',
       inputSchema: {
         keywords: z
           .array(z.string().trim().min(1))
@@ -130,7 +130,7 @@ export function registerTargetingTools(
     'reddit_ads_search_locations',
     {
       description:
-        'Find targetable geolocations: countries, regions, metro areas (DMA), cities and postal codes. Narrow the list with country, city or postal_code (filters applied by Reddit) and query (applied by this server). Put the `id` of a result, e.g. "US", "US-VA" or "CA:6167865", into targeting.geolocations or targeting.excluded_geolocations of an ad group.',
+        'Find targetable geolocations: countries, regions, metro areas (DMA), cities and postal codes. Narrow the list with country, city or postal_code (filters applied by Reddit) and query (applied by this server). A country alone returns thousands of rows, mostly postal codes, so add query (region names are in English, e.g. "Bavaria" gives DE-BY) or use city. Put the `id` of a result, e.g. "US", "US-VA" or "CA:6167865", into targeting.geolocations or targeting.excluded_geolocations of an ad group.',
       inputSchema: {
         country: z
           .string()
