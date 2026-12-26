@@ -1,0 +1,40 @@
+{
+  "name": "reddit-ads-mcp-server",
+  "version": "0.1.0",
+  "description": "Read-only MCP server that pulls ad performance from the Reddit Ads API v3",
+  "keywords": ["reddit", "reddit-ads", "mcp", "model-context-protocol", "ai"],
+  "license": "MIT",
+  "author": "RevOS GmbH",
+  "type": "module",
+  "bin": {
+    "reddit-ads-mcp-server": "dist/index.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "inspect": "npm run build && npx @modelcontextprotocol/inspector node dist/index.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.4"
+  }
+}
