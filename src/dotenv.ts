@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { ENV_ENABLE_WRITES, ENV_MAX_DAILY_BUDGET, ENV_MAX_LIFETIME_BUDGET } from './safety.js';
+import {
+  ENV_ENABLE_WRITES,
+  ENV_MAX_BID,
+  ENV_MAX_DAILY_BUDGET,
+  ENV_MAX_LIFETIME_BUDGET,
+} from './safety.js';
 
 /**
  * Settings that decide whether money can be spent and where credentials are
@@ -14,6 +19,7 @@ export const PROTECTED_KEYS: readonly string[] = [
   ENV_ENABLE_WRITES,
   ENV_MAX_DAILY_BUDGET,
   ENV_MAX_LIFETIME_BUDGET,
+  ENV_MAX_BID,
   'REDDIT_ADS_API_BASE_URL',
   'REDDIT_ADS_TOKEN_URL',
   'REDDIT_ADS_AUTHORIZE_URL',

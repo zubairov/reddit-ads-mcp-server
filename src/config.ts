@@ -1,9 +1,11 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
+  DEFAULT_MAX_BID,
   DEFAULT_MAX_DAILY_BUDGET,
   DEFAULT_MAX_LIFETIME_BUDGET,
   ENV_ENABLE_WRITES,
+  ENV_MAX_BID,
   ENV_MAX_DAILY_BUDGET,
   ENV_MAX_LIFETIME_BUDGET,
   isWritesEnabled,
@@ -33,6 +35,8 @@ export interface ResolvedConfig {
   maxDailyBudget: number;
   /** Largest lifetime budget or campaign spend cap a tool call may set, in currency units. */
   maxLifetimeBudget: number;
+  /** Largest bid a tool call may set on an ad group, in currency units. */
+  maxBid: number;
 }
 
 export const DEFAULT_SCOPES = READ_SCOPES;
@@ -80,6 +84,7 @@ export function resolveConfig(): ResolvedConfig {
     writesEnabled,
     maxDailyBudget: budgetCap(ENV_MAX_DAILY_BUDGET, DEFAULT_MAX_DAILY_BUDGET),
     maxLifetimeBudget: budgetCap(ENV_MAX_LIFETIME_BUDGET, DEFAULT_MAX_LIFETIME_BUDGET),
+    maxBid: budgetCap(ENV_MAX_BID, DEFAULT_MAX_BID),
   };
 }
 

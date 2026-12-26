@@ -56,6 +56,11 @@
           "name": "REDDIT_ADS_MAX_LIFETIME_BUDGET",
           "description": "Largest lifetime budget or campaign spend cap a tool call may set, in whole units of the account currency.",
           "default": "20000"
+        },
+        {
+          "name": "REDDIT_ADS_MAX_BID",
+          "description": "Largest bid a tool call may set on an ad group, in whole units of the account currency.",
+          "default": "50"
         }
       ]
     }

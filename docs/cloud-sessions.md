@@ -62,12 +62,13 @@ To allow the write tools, add these lines to `env`:
 ```json
 "REDDIT_ADS_ENABLE_WRITES": "${REDDIT_ADS_ENABLE_WRITES:-}",
 "REDDIT_ADS_MAX_DAILY_BUDGET": "${REDDIT_ADS_MAX_DAILY_BUDGET:-}",
-"REDDIT_ADS_MAX_LIFETIME_BUDGET": "${REDDIT_ADS_MAX_LIFETIME_BUDGET:-}"
+"REDDIT_ADS_MAX_LIFETIME_BUDGET": "${REDDIT_ADS_MAX_LIFETIME_BUDGET:-}",
+"REDDIT_ADS_MAX_BID": "${REDDIT_ADS_MAX_BID:-}"
 ```
 
 With these lines the write tools stay off until the cloud environment sets
 `REDDIT_ADS_ENABLE_WRITES` to `1` or `true`. An empty cap falls back to its default (1000 per
-day, 20000 lifetime).
+day, 20000 lifetime, 50 per bid).
 
 To pin a version, use `"args": ["-y", "reddit-ads-mcp-server@0.2.0"]`. Without a version `npx`
 resolves the `latest` dist-tag.
@@ -87,6 +88,7 @@ In the environment's settings (claude.ai/code, environment selector, settings ic
 | `REDDIT_ADS_ENABLE_WRITES` | no | `1` to register the write tools |
 | `REDDIT_ADS_MAX_DAILY_BUDGET` | no | Daily budget cap, in account currency units |
 | `REDDIT_ADS_MAX_LIFETIME_BUDGET` | no | Lifetime budget and spend cap limit, in account currency units |
+| `REDDIT_ADS_MAX_BID` | no | Bid cap, in account currency units |
 
 A variable reaches the server only if `.mcp.json` passes it on in `env` as shown in step 2.
 

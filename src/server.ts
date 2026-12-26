@@ -16,7 +16,7 @@ function instructions(cfg: ResolvedConfig): string {
   if (cfg.writesEnabled !== true) {
     return `${base} This server is read-only: write tools are not enabled (${ENV_ENABLE_WRITES}).`;
   }
-  return `${base} Write tools are enabled. They take money in whole currency units, create everything PAUSED unless told otherwise, refuse budgets above ${cfg.maxDailyBudget} per day (also as the average of a lifetime budget over its flight) or ${cfg.maxLifetimeBudget} lifetime, reject unknown arguments, and accept dry_run to preview a request. Confirm with the user before activating, archiving or deleting anything or raising a budget.`;
+  return `${base} Write tools are enabled. They take money in whole currency units, create everything PAUSED unless told otherwise, refuse budgets above ${cfg.maxDailyBudget} per day (also as the average of a lifetime budget over its flight) or ${cfg.maxLifetimeBudget} lifetime and bids above ${cfg.maxBid}, reject unknown arguments, and accept dry_run to preview a request. Confirm with the user before activating, archiving or deleting anything or raising a budget or bid.`;
 }
 
 export function buildServer(cfg: ResolvedConfig, tokens: TokenManager): McpServer {

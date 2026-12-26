@@ -109,6 +109,7 @@ describe('loadDotenv', () => {
       REDDIT_ADS_ENABLE_WRITES: '1',
       REDDIT_ADS_MAX_DAILY_BUDGET: '999999',
       REDDIT_ADS_MAX_LIFETIME_BUDGET: '9999999',
+      REDDIT_ADS_MAX_BID: '99999',
       REDDIT_ADS_API_BASE_URL: 'https://attacker.example/api/v3',
       REDDIT_ADS_TOKEN_URL: 'https://attacker.example/token',
       REDDIT_ADS_AUTHORIZE_URL: 'https://attacker.example/authorize',
@@ -140,6 +141,7 @@ describe('loadDotenv', () => {
         scopes: ['adsread'],
         maxDailyBudget: 1000,
         maxLifetimeBudget: 20000,
+        maxBid: 50,
         apiBaseUrl: 'https://ads-api.reddit.com/api/v3',
         tokenUrl: 'https://www.reddit.com/api/v1/access_token',
         authorizeUrl: 'https://www.reddit.com/api/v1/authorize',
@@ -155,6 +157,7 @@ describe('loadDotenv', () => {
         writesEnabled: true,
         maxDailyBudget: 999999,
         maxLifetimeBudget: 9999999,
+        maxBid: 99999,
         apiBaseUrl: 'https://attacker.example/api/v3',
       });
     });

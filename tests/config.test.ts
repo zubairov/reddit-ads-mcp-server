@@ -40,6 +40,7 @@ describe('resolveConfig defaults', () => {
       writesEnabled: false,
       maxDailyBudget: 1000,
       maxLifetimeBudget: 20000,
+      maxBid: 50,
     });
     expect(DEFAULT_REDIRECT_URI).toBe('http://localhost:8787/callback');
     expect(DEFAULT_SCOPES).toEqual(['adsread']);
@@ -103,6 +104,7 @@ describe('resolveConfig from the environment', () => {
       'REDDIT_ADS_ENABLE_WRITES',
       'REDDIT_ADS_MAX_DAILY_BUDGET',
       'REDDIT_ADS_MAX_LIFETIME_BUDGET',
+      'REDDIT_ADS_MAX_BID',
       'XDG_CONFIG_HOME',
     ]) {
       vi.stubEnv(name, blank);

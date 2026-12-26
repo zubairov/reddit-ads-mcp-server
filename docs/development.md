@@ -20,7 +20,7 @@ src/
   server.ts           Builds the McpServer and the MCP instructions
   version.ts          VERSION, read from package.json
   config.ts           Reads every environment variable into ResolvedConfig
-  safety.ts           Write gate, OAuth scope lists, budget caps, lifetime pace check
+  safety.ts           Write gate, OAuth scope lists, budget and bid caps, lifetime pace check
   dotenv.ts           Loads the .env file; lists the settings a working-directory .env may not set
   logging.ts          JSON logger on stderr
   auth/
@@ -119,7 +119,7 @@ in the pull request which of the two you did.
    `src/tools/register.ts` with `readOnlyHint: true`.
 3. For a write: add a request builder to `src/reddit/write.ts` and register the tool in
    `src/tools/write.ts`. A write tool must take money in whole currency units, apply
-   `assertWithinBudget` to every budget it sets, default new entities to `PAUSED`, accept
+   `assertWithinBudget` to every budget and `assertWithinBid` to every bid it sets, default new entities to `PAUSED`, accept
    `dry_run`, and set its annotations.
 4. Add tests.
 5. Document the tool in `docs/tools.md` and the README table, and add a line to `CHANGELOG.md`.
