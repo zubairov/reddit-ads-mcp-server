@@ -4,7 +4,7 @@ import { clearCredentials, loadCredentials } from './auth/storage.js';
 import { requireOAuthCredentials, resolveConfig } from './config.js';
 import { loadDotenv } from './dotenv.js';
 import { log } from './logging.js';
-import { VERSION, startStdioServer } from './server.js';
+import { startStdioServer, VERSION } from './server.js';
 
 const HELP = `reddit-ads-mcp-server — MCP server for Reddit Ads: performance data, plus opt-in campaign and budget management
 

@@ -1,6 +1,6 @@
-import { type RedditHttpClient, pathId } from './http.js';
+import { pathId, type RedditHttpClient } from './http.js';
 import { type Row, toMicro, withAmounts } from './money.js';
-import { type Targeting, buildTargeting } from './targeting.js';
+import { buildTargeting, type Targeting } from './targeting.js';
 
 export type { Row };
 

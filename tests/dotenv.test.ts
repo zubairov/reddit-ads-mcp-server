@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveConfig } from '../src/config.js';
-import { PROTECTED_KEYS, loadDotenv } from '../src/dotenv.js';
+import { loadDotenv, PROTECTED_KEYS } from '../src/dotenv.js';
 import { tempDir } from './fixtures-core.js';
 
 // loadDotenv writes straight into process.env, so the tests use their own

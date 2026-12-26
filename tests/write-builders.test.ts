@@ -3,11 +3,6 @@ import { buildTargeting } from '../src/reddit/targeting.js';
 import {
   BID_STRATEGIES,
   BID_TYPES,
-  CAMPAIGN_OBJECTIVES,
-  CONFIGURED_STATUSES,
-  type CreateAdGroupArgs,
-  ENTITIES,
-  RUN_STATUSES,
   budgetKindOfGoalType,
   buildCreateAdGroupRequest,
   buildCreateCampaignRequest,
@@ -15,6 +10,11 @@ import {
   buildUpdateAdGroupBudgetRequest,
   buildUpdateAdGroupRequest,
   buildUpdateCampaignRequest,
+  CAMPAIGN_OBJECTIVES,
+  CONFIGURED_STATUSES,
+  type CreateAdGroupArgs,
+  ENTITIES,
+  RUN_STATUSES,
 } from '../src/reddit/write.js';
 import { BudgetLimitError } from '../src/safety.js';
 

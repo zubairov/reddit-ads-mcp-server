@@ -3,12 +3,12 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TokenManager } from '../src/auth/tokens.js';
 import type { ResolvedConfig } from '../src/config.js';
-import { SERVER_NAME, VERSION, buildServer } from '../src/server.js';
+import { buildServer, SERVER_NAME, VERSION } from '../src/server.js';
 import {
-  type RecordedCall,
-  type Reply,
   coreConfig,
   isTokenCall,
+  type RecordedCall,
+  type Reply,
   stubFetch,
   tempDir,
   tokenReply,

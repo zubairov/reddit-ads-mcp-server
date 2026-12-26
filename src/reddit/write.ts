@@ -1,13 +1,13 @@
 import {
-  type BudgetCaps,
-  type BudgetKind,
   assertLifetimePace,
   assertWithinBudget,
+  type BudgetCaps,
+  type BudgetKind,
 } from '../safety.js';
 import { isoTime } from './api.js';
-import { type RedditHttpClient, pathId } from './http.js';
-import { type Row, fromMicro, toMicro, withAmounts } from './money.js';
-import { type Targeting, buildTargeting } from './targeting.js';
+import { pathId, type RedditHttpClient } from './http.js';
+import { fromMicro, type Row, toMicro, withAmounts } from './money.js';
+import { buildTargeting, type Targeting } from './targeting.js';
 
 // Enum values below are copied from the v3 OpenAPI schemas campaign_create
 // (manual), campaign_patch, ad_group_create (manual), ad_group_patch, ad_patch.

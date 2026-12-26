@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TokenManager } from '../src/auth/tokens.js';
 import {
+  pathId,
   RedditApiError,
   RedditHttpClient,
-  pathId,
   resolveApiUrl,
   retryDelayMs,
 } from '../src/reddit/http.js';
 import {
-  type RecordedCall,
-  type Reply,
   coreConfig,
   isTokenCall,
+  type RecordedCall,
+  type Reply,
   stubFetch,
   tokenReply,
 } from './fixtures-core.js';
