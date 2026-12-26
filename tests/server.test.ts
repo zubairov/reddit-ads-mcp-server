@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildAuthorizeUrl } from '../src/auth/login.js';
 import { TokenManager } from '../src/auth/tokens.js';
-import { buildServer } from '../src/server.js';
+import { DEFAULT_USER_AGENT } from '../src/config.js';
+import { VERSION, buildServer } from '../src/server.js';
 import { TOKEN_OK, fakeFetch, testConfig } from './helpers.js';
 
 async function connect(cfg = testConfig()) {
@@ -14,6 +16,27 @@ async function connect(cfg = testConfig()) {
   return client;
 }
 
+const READ_TOOLS = [
+  'reddit_ads_get_ad_group',
+  'reddit_ads_get_bid_suggestion',
+  'reddit_ads_get_campaign',
+  'reddit_ads_get_performance_report',
+  'reddit_ads_list_accounts',
+  'reddit_ads_list_ad_groups',
+  'reddit_ads_list_ads',
+  'reddit_ads_list_campaigns',
+  'reddit_ads_list_funding_instruments',
+  'reddit_ads_whoami',
+];
+const WRITE_TOOLS = [
+  'reddit_ads_create_ad_group',
+  'reddit_ads_create_campaign',
+  'reddit_ads_set_status',
+  'reddit_ads_update_ad_group',
+  'reddit_ads_update_ad_group_budget',
+  'reddit_ads_update_campaign',
+];
+
 const text = (r: unknown) => (r as { content: { text: string }[] }).content[0]!.text;
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,15 +45,25 @@ describe('MCP server', () => {
   it('exposes only read-only tools', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      'reddit_ads_get_performance_report',
-      'reddit_ads_list_accounts',
-      'reddit_ads_list_ad_groups',
-      'reddit_ads_list_ads',
-      'reddit_ads_list_campaigns',
-      'reddit_ads_whoami',
-    ]);
+    expect(tools.map((t) => t.name).sort()).toEqual(READ_TOOLS);
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+  });
+
+  it('adds the six write tools only when writes are enabled', async () => {
+    const client = await connect(testConfig({ writesEnabled: true }));
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
+    const writes = tools.filter((t) => WRITE_TOOLS.includes(t.name));
+    expect(writes.every((t) => t.annotations?.readOnlyHint === false)).toBe(true);
+    // Unknown arguments must be rejected, or a misspelled dry_run would send.
+    expect(writes.every((t) => t.inputSchema.additionalProperties === false)).toBe(true);
+  });
+
+  it('reports the version of package.json', async () => {
+    const client = await connect();
+    expect(client.getServerVersion()).toEqual({ name: 'reddit-ads-mcp-server', version: VERSION });
+    expect(VERSION).toBe(JSON.parse(readFileSync('package.json', 'utf8')).version);
+    expect(DEFAULT_USER_AGENT).toBe(`node:reddit-ads-mcp-server:v${VERSION}`);
   });
 
   it('returns a performance report through a tool call', async () => {

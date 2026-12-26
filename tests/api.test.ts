@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { TokenManager } from '../src/auth/tokens.js';
-import { RedditAdsApi, dayToTimestamp, normalizeMoney } from '../src/reddit/api.js';
+import {
+  RedditAdsApi,
+  buildBidSuggestionBody,
+  dayToTimestamp,
+  isoTime,
+  normalizeMoney,
+} from '../src/reddit/api.js';
 import { RedditApiError, RedditHttpClient, retryDelayMs } from '../src/reddit/http.js';
 import { TOKEN_OK, fakeFetch, testConfig } from './helpers.js';
 
@@ -20,6 +26,43 @@ describe('dayToTimestamp', () => {
   });
   it('rejects other formats', () => {
     expect(() => dayToTimestamp('12/01/2026')).toThrow(/YYYY-MM-DD/);
+  });
+});
+
+describe('isoTime', () => {
+  it.each([
+    '2027-01-15T00:00:00Z',
+    '2027-01-15T23:59:59.123Z',
+    '2027-01-15T09:30:00+02:00',
+    '2028-02-29T12:00:00-08:00',
+  ])('accepts the RFC 3339 date-time %s unchanged', (value) => {
+    expect(isoTime(value, 'start_time')).toBe(value);
+  });
+
+  it.each([
+    ['no seconds', '2027-01-15T00:00Z'],
+    ['no time zone', '2027-01-15T00:00:00'],
+    ['a date only', '2027-01-15'],
+    ['a day that does not exist', '2027-02-30T00:00:00Z'],
+    ['29 February in a common year', '2027-02-29T00:00:00Z'],
+    ['month 13', '2027-13-01T00:00:00Z'],
+    ['day 0', '2027-01-00T00:00:00Z'],
+    ['hour 24', '2027-01-15T24:00:00Z'],
+    ['minute 60', '2027-01-15T10:60:00Z'],
+    ['second 60', '2027-01-15T10:00:60Z'],
+    ['an impossible offset', '2027-01-15T10:00:00+99:00'],
+    ['a space separator', '2027-01-15 10:00:00Z'],
+    ['words', 'tomorrow'],
+    ['an empty string', ''],
+  ])('rejects %s', (_what, value) => {
+    expect(() => isoTime(value, 'end_time')).toThrow(/end_time must be an ISO 8601 timestamp/);
+  });
+
+  it('keeps a timestamp without seconds out of a bid suggestion request', () => {
+    expect(() => buildBidSuggestionBody({ startTime: '2027-01-15T00:00Z' })).toThrow(/start_time/);
+    expect(buildBidSuggestionBody({ startTime: '2027-01-15T00:00:00Z' })).toEqual({
+      data: { duration: { start_time: '2027-01-15T00:00:00Z' } },
+    });
   });
 });
 

@@ -13,6 +13,9 @@ export function testConfig(over: Partial<ResolvedConfig> = {}): ResolvedConfig {
     apiBaseUrl: 'https://ads-api.reddit.com/api/v3',
     authorizeUrl: 'https://www.reddit.com/api/v1/authorize',
     tokenUrl: 'https://www.reddit.com/api/v1/access_token',
+    writesEnabled: false,
+    maxDailyBudget: 1000,
+    maxLifetimeBudget: 20000,
     ...over,
   };
 }
@@ -49,3 +52,20 @@ export function fakeFetch(route: (call: Call, n: number) => Reply) {
 export const TOKEN_OK = {
   json: { access_token: 'access-1', token_type: 'bearer', expires_in: 3600, scope: 'adsread' },
 };
+
+/** Token reply of a login that was granted the edit scope. */
+export const TOKEN_WRITE = {
+  json: {
+    access_token: 'access-1',
+    token_type: 'bearer',
+    expires_in: 3600,
+    scope: 'adsread adsedit',
+  },
+};
+
+export const isTokenCall = (c: Call) => c.url.includes('/api/v1/access_token');
+
+/** Calls that went to the Ads API, i.e. everything except the OAuth token exchange. */
+export const apiCalls = (calls: Call[]) => calls.filter((c) => !isTokenCall(c));
+
+export const bodyOf = (c: Call): unknown => (c.body === undefined ? undefined : JSON.parse(c.body));
