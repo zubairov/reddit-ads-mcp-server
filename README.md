@@ -44,25 +44,56 @@ Reddit's microcurrency to whole units of the account currency.
    REDDIT_ADS_USER_AGENT=node:reddit-ads-mcp-server:v0.1.0 (by /u/your_username)
    ```
 
-3. **Build and log in once:**
+3. **Log in once** (opens Reddit's consent page; needs the redirect URI above to be free locally):
 
    ```bash
-   npm install
-   npm run build
-   node dist/index.js login    # opens the consent URL; stores a refresh token
-   node dist/index.js doctor   # shows the resolved config without secrets
+   npx -y reddit-ads-mcp-server login    # stores a refresh token
+   npx -y reddit-ads-mcp-server doctor   # shows the resolved config without secrets
    ```
 
    The refresh token is stored in `~/.config/reddit-ads-mcp/credentials.json` (mode 600). Set
-   `REDDIT_ADS_REFRESH_TOKEN` instead to run without the file, e.g. in a container.
+   `REDDIT_ADS_REFRESH_TOKEN` instead to run without the file, e.g. in a container or cloud session.
 
 ## Use with Claude Code
 
+On your own machine, for all projects:
+
 ```bash
-claude mcp add reddit-ads \
-  -e REDDIT_ADS_ENV_FILE=/absolute/path/to/reddit-ads-mcp-server/.env \
-  -- node /absolute/path/to/reddit-ads-mcp-server/dist/index.js
+claude mcp add reddit-ads --scope user \
+  -e REDDIT_ADS_CLIENT_ID=... -e REDDIT_ADS_CLIENT_SECRET=... \
+  -- npx -y reddit-ads-mcp-server
 ```
+
+### Cloud sessions (claude.ai/code, scheduled tasks)
+
+Cloud sessions only see servers declared in the repository's `.mcp.json`, so commit this entry to
+each repo that should have the tools:
+
+```json
+{
+  "mcpServers": {
+    "reddit-ads": {
+      "command": "npx",
+      "args": ["-y", "reddit-ads-mcp-server"],
+      "env": {
+        "REDDIT_ADS_CLIENT_ID": "${REDDIT_ADS_CLIENT_ID:-}",
+        "REDDIT_ADS_CLIENT_SECRET": "${REDDIT_ADS_CLIENT_SECRET:-}",
+        "REDDIT_ADS_REFRESH_TOKEN": "${REDDIT_ADS_REFRESH_TOKEN:-}",
+        "REDDIT_ADS_ACCOUNT_ID": "${REDDIT_ADS_ACCOUNT_ID:-}"
+      }
+    }
+  }
+}
+```
+
+Then, in the cloud environment's settings:
+
+- **Environment variables:** `REDDIT_ADS_CLIENT_ID`, `REDDIT_ADS_CLIENT_SECRET`,
+  `REDDIT_ADS_REFRESH_TOKEN` (and optionally `REDDIT_ADS_ACCOUNT_ID`). Copy the refresh token from a
+  local login with `jq -r .refreshToken ~/.config/reddit-ads-mcp/credentials.json | pbcopy`.
+  Anyone who can use the environment can read these values, so keep it a personal environment.
+- **Network access:** *Limited*, with "Allow package managers" on, and these allowed domains:
+  `www.reddit.com` and `ads-api.reddit.com`.
 
 ## Environment
 
@@ -81,9 +112,11 @@ claude mcp add reddit-ads \
 ## Development
 
 ```bash
+npm install && npm run build
 npm test        # vitest, no network
 npm run lint    # biome
 npm run inspect # MCP Inspector against the built server
+node scripts/smoke.mjs 30   # live end-to-end check, needs a completed login
 ```
 
 ## Limits worth knowing

@@ -4,7 +4,7 @@
   "description": "Read-only MCP server that pulls ad performance from the Reddit Ads API v3",
   "keywords": ["reddit", "reddit-ads", "mcp", "model-context-protocol", "ai"],
   "license": "MIT",
-  "author": "RevOS GmbH",
+  "author": "Renat Zubayrov",
   "type": "module",
   "bin": {
     "reddit-ads-mcp-server": "dist/index.js"
@@ -36,5 +36,16 @@
     "@types/node": "^24.0.0",
     "typescript": "^5.7.0",
     "vitest": "^3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zubairov/reddit-ads-mcp-server.git"
+  },
+  "homepage": "https://github.com/zubairov/reddit-ads-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/zubairov/reddit-ads-mcp-server/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
