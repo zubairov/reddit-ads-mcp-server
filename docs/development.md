@@ -156,3 +156,55 @@ the steps for each release, how to verify one and how to do a dry run are in
 `server.json` describes the package for the registry, and `mcpName` in `package.json` is the
 ownership marker the registry reads from the published npm package. `tests/release-metadata.test.ts`
 keeps the versions and names in `server.json`, `package.json` and `package-lock.json` in step.
+
+## Live integration check
+
+`.github/workflows/integration.yml` runs `scripts/integration.mjs` once a day and on demand. The
+script starts the built server and calls the read tools against the real Reddit Ads API: account
+and campaign lists, a 7-day report, the targeting lookups and a bid suggestion. It never runs for
+a pull request, so code from a fork cannot reach the secrets.
+
+The log of a public repository is public, so the script prints counts and pass or fail only, and
+the workflow masks the account id.
+
+Run it locally after `npm run build`, with a completed `login`:
+
+```bash
+REDDIT_ADS_ACCOUNT_ID=<account id> npm run test:live
+```
+
+### One-time setup on GitHub
+
+Use credentials made for this purpose, not the ones you work with:
+
+1. In Reddit Ads Manager (Business > Developer Portal) create a second app, for example
+   "mcp-ci", with the redirect URI `http://localhost:8787/callback`.
+2. Log in with that app and the read scope only, into its own token file:
+
+   ```bash
+   REDDIT_ADS_CLIENT_ID=<ci app id> REDDIT_ADS_CLIENT_SECRET=<ci app secret> \
+   REDDIT_ADS_SCOPES=adsread REDDIT_ADS_TOKEN_FILE=$HOME/.config/reddit-ads-mcp/credentials-ci.json \
+     npx -y reddit-ads-mcp-server login
+   ```
+
+3. Create the environment and store the values. `gh secret set` prompts for a value without
+   showing it:
+
+   ```bash
+   gh api -X PUT repos/<owner>/<repo>/environments/reddit-integration
+   gh secret set REDDIT_ADS_CLIENT_ID --env reddit-integration
+   gh secret set REDDIT_ADS_CLIENT_SECRET --env reddit-integration
+   jq -r .refreshToken ~/.config/reddit-ads-mcp/credentials-ci.json \
+     | gh secret set REDDIT_ADS_REFRESH_TOKEN --env reddit-integration
+   gh variable set REDDIT_ADS_ACCOUNT_ID --env reddit-integration --body <account id>
+   ```
+
+4. In the repository settings, restrict the `reddit-integration` environment to the `main` branch.
+5. Start a run: `gh workflow run integration.yml`.
+
+The script stops if the token carries the `adsedit` scope, so a write-capable token is never
+used from CI. A login made with an app that was also authorized for `adsedit` has been seen to
+report that scope although it asked for `adsread` only, which is why the setup uses a separate
+app that is only ever authorized for `adsread`.
+
+Until the secrets exist the workflow reports "not configured" and passes.

@@ -38,7 +38,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test:coverage": "vitest run --coverage",
     "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build",
-    "smoke:package": "node .github/scripts/smoke-package.mjs"
+    "smoke:package": "node .github/scripts/smoke-package.mjs",
+    "test:live": "node scripts/integration.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

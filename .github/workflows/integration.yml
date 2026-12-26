@@ -1,0 +1,66 @@
+name: Live integration
+
+# Calls the real Reddit Ads API with a read-only token, once a day and on demand.
+# It is never triggered by a pull request, so code from a fork cannot reach the secrets.
+#
+# One-time setup, described in docs/development.md ("Live integration check"):
+#   environment "reddit-integration" (restricted to the main branch) holding
+#     secrets:   REDDIT_ADS_CLIENT_ID, REDDIT_ADS_CLIENT_SECRET, REDDIT_ADS_REFRESH_TOKEN
+#     variable:  REDDIT_ADS_ACCOUNT_ID
+# Until the secrets exist the job reports "not configured" and passes.
+#
+# The token must be read-only (scope adsread only). The script refuses to continue with a
+# token that carries adsedit, and it prints counts only, because this log is public.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-integration
+  cancel-in-progress: false
+
+jobs:
+  integration:
+    name: Read-only checks against Reddit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: reddit-integration
+    env:
+      REDDIT_ADS_CLIENT_ID: ${{ secrets.REDDIT_ADS_CLIENT_ID }}
+      REDDIT_ADS_CLIENT_SECRET: ${{ secrets.REDDIT_ADS_CLIENT_SECRET }}
+      REDDIT_ADS_REFRESH_TOKEN: ${{ secrets.REDDIT_ADS_REFRESH_TOKEN }}
+      REDDIT_ADS_ACCOUNT_ID: ${{ vars.REDDIT_ADS_ACCOUNT_ID }}
+    steps:
+      - name: Check the secrets are configured
+        id: configured
+        run: |
+          if [ -z "$REDDIT_ADS_CLIENT_ID" ] || [ -z "$REDDIT_ADS_CLIENT_SECRET" ] \
+            || [ -z "$REDDIT_ADS_REFRESH_TOKEN" ] || [ -z "$REDDIT_ADS_ACCOUNT_ID" ]; then
+            echo "::notice::Live integration is not configured. See docs/development.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::add-mask::$REDDIT_ADS_ACCOUNT_ID"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.configured.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.configured.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        if: steps.configured.outputs.ready == 'true'
+      - run: npm run build
+        if: steps.configured.outputs.ready == 'true'
+      - name: Run the live checks
+        if: steps.configured.outputs.ready == 'true'
+        run: node scripts/integration.mjs
