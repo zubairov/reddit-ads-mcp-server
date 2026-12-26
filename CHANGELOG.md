@@ -1,0 +1,95 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - Unreleased
+
+### Added
+
+- Opt-in write tools, registered only when `REDDIT_ADS_ENABLE_WRITES` is `1` or `true`:
+  `reddit_ads_create_campaign`, `reddit_ads_update_campaign`, `reddit_ads_create_ad_group`,
+  `reddit_ads_update_ad_group`, `reddit_ads_update_ad_group_budget` and `reddit_ads_set_status`.
+- `dry_run` argument on every write tool. It returns the exact HTTP method, URL and JSON body
+  without sending anything.
+- Budget caps `REDDIT_ADS_MAX_DAILY_BUDGET` (default 1000) and `REDDIT_ADS_MAX_LIFETIME_BUDGET`
+  (default 20000). A call above a cap is refused before any request is sent.
+- Read tools `reddit_ads_get_campaign`, `reddit_ads_get_ad_group`,
+  `reddit_ads_list_funding_instruments` and `reddit_ads_get_bid_suggestion`.
+- `goal_value_amount`, `bid_value_amount` and `spend_cap_amount` on campaign and ad group
+  objects: the raw microcurrency field in whole currency units.
+- `writes_enabled` in the result of `reddit_ads_whoami`.
+- A lifetime ad group budget must average at most `REDDIT_ADS_MAX_DAILY_BUDGET` per day of its
+  flight. This is checked when an ad group is created, when its budget is changed and when
+  `reddit_ads_update_ad_group` changes `start_time` or `end_time` (the ad group is read first).
+- Write tools reject unknown arguments. A misspelled `dryRun` or `spendCap` is an input error
+  instead of being dropped.
+- `product_set_id`, `view_through_conversion_type` and `app_id` on `reddit_ads_create_ad_group`,
+  for catalog sales and app install campaigns.
+- `writes=`, `max_daily_budget=`, `max_lifetime_budget=`, `env_file_ignored=`, `token_url=` and
+  `authorize_url=` in the output of `doctor`.
+- MCP server instructions that describe money units and whether write tools are enabled.
+- Documentation under `docs/`, `CONTRIBUTING.md`, `SECURITY.md` and this changelog.
+- `server.json` and the `mcpName` field in `package.json` for the MCP registry.
+- GitHub Actions workflows for CI (lint, typecheck, tests with coverage on Node 22 and 24,
+  build, package smoke test), CodeQL, and publishing to npm from a GitHub release with
+  provenance. Actions are pinned to commit SHAs. Dependabot configuration, issue forms and a
+  pull request template.
+
+### Changed
+
+- With writes enabled, `login` requests the scopes `adsread,adsedit` by default. Without it the
+  default stays `adsread`. `REDDIT_ADS_SCOPES` still overrides both.
+- Node.js 22.12 or later is required (was 20.12). Node 20 is past its end of life, and the MCP
+  SDK's dependencies require 22.12.
+- `REDDIT_ADS_ENABLE_WRITES`, `REDDIT_ADS_MAX_DAILY_BUDGET`, `REDDIT_ADS_MAX_LIFETIME_BUDGET`,
+  `REDDIT_ADS_API_BASE_URL`, `REDDIT_ADS_TOKEN_URL` and `REDDIT_ADS_AUTHORIZE_URL` are no longer
+  read from a `.env` file found in the working directory. They are read from the process
+  environment or from the file named in `REDDIT_ADS_ENV_FILE`. Credentials and the other
+  settings still load from `./.env`. If you used `./.env` for a URL override in 0.1.0, name the
+  file in `REDDIT_ADS_ENV_FILE`.
+- `--help` and `--version` print to stdout instead of stderr.
+- The default `User-Agent` is `node:reddit-ads-mcp-server:v<version>`, and the version is read
+  from `package.json`.
+- `start_time` and `end_time` must be RFC 3339 timestamps with seconds and a time zone, and must
+  name a real date and time.
+- An id of `.` or `..` is rejected by every tool, because the URL parser would otherwise drop it
+  and the request would go to a different path.
+- The HTTP client supports `PATCH`. A `POST` that creates an entity is retried on HTTP 429 only,
+  never on a 5xx response.
+
+### Fixed
+
+- The token file is written as a new file with mode 600 and renamed into place, so a credentials
+  file that already existed with wider permissions no longer keeps them.
+- A request that needed a token refresh after HTTP 401 keeps its three retries for HTTP 429 and
+  5xx.
+- A 2xx response whose body is not JSON is reported as a `RedditApiError` with status and URL.
+
+### Compatibility
+
+- The server is still read-only unless `REDDIT_ADS_ENABLE_WRITES` is set. The six tools of 0.1.0
+  keep their names, arguments and result fields. The `*_amount` fields and `writes_enabled` are
+  additions.
+
+## [0.1.0] - 2026-12-26
+
+Initial release. Read-only.
+
+### Added
+
+- MCP stdio server for the Reddit Ads API v3, using the `adsread` scope only.
+- Tools `reddit_ads_whoami`, `reddit_ads_list_accounts`, `reddit_ads_list_campaigns`,
+  `reddit_ads_list_ad_groups`, `reddit_ads_list_ads` and `reddit_ads_get_performance_report`.
+- Performance reports with fields, breakdowns, time zone and filter. Money metrics are converted
+  from Reddit's microcurrency to whole units of the account currency.
+- `login`, `logout` and `doctor` commands. OAuth authorization-code login with a local callback,
+  and a refresh token stored in `~/.config/reddit-ads-mcp/credentials.json` with mode 600.
+- `REDDIT_ADS_REFRESH_TOKEN` for running without the token file, for example in Claude Code
+  cloud sessions.
+- Pagination through `pagination.next_url`, restricted to the API origin, and retries with
+  backoff on HTTP 429 and 5xx.
+
+[0.1.0]: https://www.npmjs.com/package/reddit-ads-mcp-server/v/0.1.0
