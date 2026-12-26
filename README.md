@@ -245,9 +245,10 @@ npm run smoke:package  # packs the build, installs it into an empty project, run
 ```
 
 The tests use no network and no Reddit account. CI (`.github/workflows/ci.yml`) runs the same
-scripts on Node 22 and 24. A release is published to npm by `.github/workflows/release.yml` when
-a GitHub release tagged `v<version>` is published. Layout, conventions and the release steps are
-in [docs/development.md](docs/development.md); see also [CONTRIBUTING.md](CONTRIBUTING.md).
+scripts on Node 22 and 24. A release is published to npm and the MCP registry by
+`.github/workflows/release.yml` when a GitHub release tagged `v<version>` is published. Layout and
+conventions are in [docs/development.md](docs/development.md), the release steps in
+[docs/releasing.md](docs/releasing.md); see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 
@@ -255,7 +256,8 @@ in [docs/development.md](docs/development.md); see also [CONTRIBUTING.md](CONTRI
 - [docs/write-safety.md](docs/write-safety.md): the write gate, scopes, budget caps and dry runs
 - [docs/cloud-sessions.md](docs/cloud-sessions.md): Claude Code cloud setup
 - [docs/troubleshooting.md](docs/troubleshooting.md): login, scope, rate limit and report problems
-- [docs/development.md](docs/development.md): layout, scripts, tests and releases
+- [docs/development.md](docs/development.md): layout, scripts, tests and CI
+- [docs/releasing.md](docs/releasing.md): one-time publishing setup and the steps for each release
 - [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 
 ## License
