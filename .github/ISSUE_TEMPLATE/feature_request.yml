@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a new tool, argument or behaviour
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The task you want an assistant to complete with this server, and where it gets stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The tool or argument you have in mind, and what it should return.
+    validations:
+      required: true
+  - type: input
+    id: endpoint
+    attributes:
+      label: Reddit Ads API endpoint
+      description: The v3 endpoint this maps to, if you know it.
+      placeholder: POST /ad_accounts/{ad_account_id}/campaigns
+  - type: dropdown
+    id: writes
+    attributes:
+      label: Does it change anything in the ad account
+      options:
+        - 'No, read-only'
+        - 'Yes, it creates or modifies entities'
+        - 'Yes, it can change spend (budgets, bids, status)'
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
