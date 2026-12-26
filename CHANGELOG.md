@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Targeting lookup tools, so targeting values no longer have to be known in advance. All are
+  read-only and available without `REDDIT_ADS_ENABLE_WRITES`:
+  - `reddit_ads_search_communities`, `reddit_ads_get_communities` and
+    `reddit_ads_suggest_communities` find and check subreddit names for `targeting.communities`.
+  - `reddit_ads_list_interests` lists interest ids for `targeting.interests`, with a `query` filter.
+  - `reddit_ads_search_locations` finds geolocation ids for `targeting.geolocations` by country,
+    city, postal code or text.
+  - `reddit_ads_suggest_keywords` returns keyword ideas with monthly views for `targeting.keywords`.
+  - `reddit_ads_list_custom_audiences` lists an ad account's custom audiences for
+    `targeting.custom_audience_ids`.
+- `REDDIT_ADS_MAX_BID` (default 50, whole units of the account currency): a `bid` above it on
+  `reddit_ads_create_ad_group` or `reddit_ads_update_ad_group` is refused before any request is
+  sent, also in a dry run. Stops a bid typed as 500 instead of 0.50. Like the budget caps it is
+  not read from a `.env` file found in the working directory, and `doctor` prints it as `max_bid=`.
+- The release workflow lists each stable release in the MCP registry after the npm publish. It
+  authenticates with GitHub OIDC and verifies the pinned `mcp-publisher` binary by checksum and
+  Sigstore bundle before running it.
+- `tests/release-metadata.test.ts` fails when the versions or names in `server.json`,
+  `package.json` and `package-lock.json` drift apart.
+- `docs/releasing.md`: the one-time npm trusted publisher and GitHub environment setup, the steps
+  for each release, how to verify a release and how to do a dry run.
+
+### Changed
+
+- Bids above 50 are now refused unless `REDDIT_ADS_MAX_BID` is raised. Setups that use
+  `TARGET_CPX` with a target cost per action above 50 need to set it.
+- The targeting argument descriptions of the ad group tools name the lookup tool for each field.
+- Development tooling: Biome 2.6, TypeScript 7.1 and Node 26 types.
+
+### Fixed
+
+- Multi-page reports no longer request every follow-up page twice. Reddit answers a GET on a
+  report `next_url` with 405, so follow-up pages are now fetched with POST directly.
+
 ## [0.2.1] - 2026-12-26
 
 ### Added
