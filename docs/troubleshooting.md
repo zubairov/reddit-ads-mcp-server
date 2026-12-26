@@ -282,3 +282,10 @@ group or a pending review.
 Open an issue at <https://github.com/zubairov/reddit-ads-mcp-server/issues> with the output of
 `doctor` (it contains no secrets), the tool call and the error text. Remove account ids if you
 do not want them public. Do not post tokens or the client secret.
+
+## Reddit rejects a spend cap or budget as too low
+
+Reddit applies its own minimums on top of this server's caps. A campaign `spend_cap` below the
+minimum fails with HTTP 400 and a message such as `Input should be greater than or equal to
+100000000` (microcurrency, so 100 in account currency; observed on a EUR account on 2026-12-26).
+Nothing is created when this happens. Raise the value and call the tool again.
