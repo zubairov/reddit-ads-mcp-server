@@ -433,7 +433,7 @@ describe('stdio server with an untrusted working directory', () => {
     expect(init.result.instructions).toMatch(/read-only/);
     const list = await server.request('tools/list', {});
     const names: string[] = list.result.tools.map((t: { name: string }) => t.name);
-    expect(names).toHaveLength(10);
+    expect(names).toHaveLength(17);
     expect(names.filter((n) => /_(create|update|set)_/.test(n))).toEqual([]);
     server.child.stdin.end();
     expect(await server.exited).toBe(0);

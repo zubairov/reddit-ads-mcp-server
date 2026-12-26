@@ -62,6 +62,53 @@ const BID_SUGGESTION_MONEY_FIELDS = [
 ];
 
 const PAGE_SIZE = 100;
+/** Largest `page.size` the v3 spec allows on the targeting taxonomy endpoints. */
+const MAX_PAGE_SIZE = 1000;
+/** For endpoints the spec documents without pagination: take whatever comes back. */
+const ALL = Number.MAX_SAFE_INTEGER;
+
+export interface GeolocationFilter {
+  /** ISO 3166-1 alpha-2 country code. */
+  country?: string;
+  /** City name, substring match on Reddit's side. */
+  city?: string;
+  /** Postal code, substring match on Reddit's side. */
+  postalCode?: string;
+}
+
+/**
+ * Cleans subreddit names for the comma-separated `names` query parameter:
+ * trims, drops an "r/" or "/r/" prefix and rejects what cannot be a name.
+ */
+export function communityNames(names: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim().replace(/^\/?r\//i, '');
+    if (name === '' || /[,\s/]/.test(name)) {
+      throw new Error(`Not a community name: "${raw}". Give subreddit names such as "analytics".`);
+    }
+    if (!out.some((n) => n.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out;
+}
+
+/** Case-insensitive substring match of `query` against the given fields of a row. */
+export function rowMatches(row: Row, query: string | undefined, keys: string[]): boolean {
+  const q = query?.trim().toLowerCase();
+  if (!q) return true;
+  return keys.some((k) => {
+    const v = row[k];
+    const values = Array.isArray(v) ? v : [v];
+    return values.some(
+      (x) =>
+        (typeof x === 'string' || typeof x === 'number') && String(x).toLowerCase().includes(q),
+    );
+  });
+}
+
+function cut(items: Row[], limit: number): ListResult {
+  return { items: items.slice(0, limit), truncated: items.length > limit };
+}
 
 /**
  * Units per the v3 spec's "Get A Report" description: SPEND, CPC, CPV, ECPM and
@@ -249,6 +296,99 @@ export class RedditAdsApi {
       body: buildBidSuggestionBody(req),
     });
     return withAmounts(data ?? {}, BID_SUGGESTION_MONEY_FIELDS);
+  }
+
+  // Targeting lookups: the values an ad group's `targeting` object takes.
+
+  /** Communities whose name or topic matches `query` (GET /targeting/communities/search). */
+  searchCommunities(query: string, limit: number): Promise<ListResult> {
+    return this.http.list<Row>('GET', '/targeting/communities/search', {
+      query: { query, 'page.size': Math.min(limit, MAX_PAGE_SIZE) },
+      limit,
+    });
+  }
+
+  /** Communities by exact name (GET /targeting/communities?names=a,b). */
+  getCommunities(names: string[]): Promise<ListResult> {
+    const clean = communityNames(names);
+    return this.http.list<Row>('GET', '/targeting/communities', {
+      query: { names: clean.join(','), 'page.size': MAX_PAGE_SIZE },
+      limit: MAX_PAGE_SIZE,
+    });
+  }
+
+  /** Communities Reddit suggests for topics and/or a website (GET /targeting/communities/suggestions). */
+  suggestCommunities(
+    seed: { keywords?: string[]; websiteUrl?: string },
+    limit: number,
+  ): Promise<ListResult> {
+    const keywords = (seed.keywords ?? []).map((k) => k.trim()).filter((k) => k !== '');
+    if (keywords.some((k) => k.includes(','))) {
+      throw new Error('A keyword must not contain a comma; give each term as its own entry');
+    }
+    if (keywords.length === 0 && !seed.websiteUrl) {
+      throw new Error('Give keywords, website_url or both');
+    }
+    return this.http.list<Row>('GET', '/targeting/communities/suggestions', {
+      query: {
+        names: keywords.length > 0 ? keywords.join(',') : undefined,
+        website_url: seed.websiteUrl,
+        'page.size': Math.min(limit, MAX_PAGE_SIZE),
+      },
+      limit,
+    });
+  }
+
+  /** Reddit has no search for interests: the whole taxonomy is fetched and filtered here. */
+  async listInterests(limit: number, query?: string): Promise<ListResult> {
+    const all = await this.http.list<Row>('GET', '/targeting/interests', { limit: ALL });
+    return cut(
+      all.items.filter((i) => rowMatches(i, query, ['id', 'name', 'category'])),
+      limit,
+    );
+  }
+
+  /**
+   * Geolocations (GET /targeting/geolocations). Country, city and postal code
+   * are Reddit's filters; `query` is matched here against id and name.
+   */
+  async searchGeolocations(
+    filter: GeolocationFilter,
+    limit: number,
+    query?: string,
+  ): Promise<ListResult> {
+    const all = await this.http.list<Row>('GET', '/targeting/geolocations', {
+      query: {
+        country: filter.country?.trim().toUpperCase(),
+        cities_search: filter.city,
+        postal_code: filter.postalCode,
+      },
+      limit: ALL,
+    });
+    return cut(
+      all.items.filter((g) => rowMatches(g, query, ['id', 'name'])),
+      limit,
+    );
+  }
+
+  /** Keyword ideas with monthly views (POST /targeting/keyword_suggestions). A read. */
+  async suggestKeywords(seedKeywords: string[], limit: number): Promise<ListResult> {
+    const { data } = await this.http.request<{ keyword_suggestions?: unknown }>(
+      'POST',
+      '/targeting/keyword_suggestions',
+      { body: { data: { seed_keywords: seedKeywords } } },
+    );
+    const found = data?.keyword_suggestions;
+    return cut(Array.isArray(found) ? (found as Row[]) : [], limit);
+  }
+
+  /** Custom audiences of an ad account, optionally filtered by name on Reddit's side. */
+  listCustomAudiences(accountId: string, limit: number, name?: string): Promise<ListResult> {
+    return this.http.list<Row>(
+      'GET',
+      `/ad_accounts/${pathId(accountId, 'account_id')}/custom_audiences`,
+      { query: { name, 'page.size': Math.min(limit, MAX_PAGE_SIZE) }, limit },
+    );
   }
 
   listAds(

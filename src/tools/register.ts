@@ -13,6 +13,7 @@ import {
   RedditAdsWriteApi,
 } from '../reddit/write.js';
 import { AccountId, accountResolver, IsoTime, Limit, safe, TargetingSchema } from './shared.js';
+import { registerTargetingTools } from './targeting.js';
 import { registerWriteTools } from './write.js';
 
 export const BREAKDOWNS = [
@@ -348,6 +349,8 @@ export function registerTools(server: McpServer, cfg: ResolvedConfig, tokens: To
       }),
     ),
   );
+
+  registerTargetingTools(server, api, account);
 
   // Write tools do not exist for the client at all unless the operator opted in.
   if (cfg.writesEnabled === true) {
