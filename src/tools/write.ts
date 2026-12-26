@@ -166,7 +166,9 @@ export function registerWriteTools(
           .min(1)
           .optional()
           .describe('Payment source, from reddit_ads_list_funding_instruments.'),
-        spend_cap: Money('Lifetime spend cap of the campaign').optional(),
+        spend_cap: Money(
+          'Lifetime spend cap of the campaign. Reddit enforces its own minimum and rejects lower values with HTTP 400 (100 on a EUR account, observed 2026-12-26)',
+        ).optional(),
         status: CreateStatus,
         dry_run: DryRun,
       }),
@@ -212,7 +214,9 @@ export function registerWriteTools(
       inputSchema: z.strictObject({
         campaign_id: z.string().min(1).describe('Campaign id'),
         name: Name.optional(),
-        spend_cap: Money('New lifetime spend cap of the campaign').optional(),
+        spend_cap: Money(
+          'New lifetime spend cap of the campaign. Reddit enforces its own minimum and rejects lower values with HTTP 400 (100 on a EUR account, observed 2026-12-26)',
+        ).optional(),
         status: UpdateStatus,
         dry_run: DryRun,
       }),
